@@ -1,7 +1,18 @@
 [project]
-name = "ucsc-gist-230"
+name = "farm-ponds"
 version = "0.1.0"
-description = "Add your description here"
+description = "Farm ponds final project: R analysis deliverable, alidade maps for exploration and cartography"
 readme = "README.md"
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "alidade",
+]
+
+[tool.uv.sources]
+alidade = { path = "../../home/alidade", editable = true }
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "ruff>=0.17.3",
+]

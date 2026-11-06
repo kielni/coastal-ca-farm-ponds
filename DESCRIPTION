@@ -1,0 +1,4 @@
+Type: project
+Description: Coastal California farm ponds analysis.
+Imports:
+    lintr

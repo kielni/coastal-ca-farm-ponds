@@ -15,5 +15,5 @@ clean:
 # alidade map targets (dump, build, build-all, map, extent, validate,
 # publish). Included after `pdf` so `pdf` stays the default goal.
 # DIR defaults to the pond_maps project; override with DIR=<dir>.
-DIR ?= pond_maps
-include $(shell uv run alidade-mkinclude)
+# DIR ?= pond_maps
+# include $(shell uv run alidade-mkinclude)

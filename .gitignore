@@ -13,3 +13,5 @@ course
 docs/*.pdf
 local.env
 local.arcgis.json
+.Renviron
+renv/library/
