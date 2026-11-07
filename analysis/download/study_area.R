@@ -5,7 +5,7 @@
 
 library(sf)
 
-source("analysis/R/constants.R")
+source("analysis/constants.R")
 
 #' Download San Mateo and Santa Cruz county boundaries
 #'
@@ -47,7 +47,33 @@ watersheds <- function(out, bbox) {
   invisible(out)
 }
 
-farmland <- function(out) {}
+#' Download FMMP 2022 Important Farmland polygons for the study area
+#'
+#' Source: California Department of Conservation, Farmland Mapping and
+#' Monitoring Program (FMMP), 2022 Important Farmland map service, queried
+#' by bounding box. Keeps all land use categories (`polygon_ty`); the study
+#' area step selects farm and grazing land.
+#' https://gis.conservation.ca.gov/server/rest/services/DLRP/CaliforniaImportantFarmland_2022/MapServer
+#'
+#' @param out Path for the output GeoPackage.
+#' @param bbox `sf` bbox in EPSG:4326; the query returns polygons that
+#'   intersect it.
+#' @return `out`, invisibly.
+farmland <- function(out, bbox) {
+  # The service returns at most 2000 features per request; the study area
+  # bbox returned 1484 in November 2026.
+  url <- paste0(
+    "https://gis.conservation.ca.gov/server/rest/services/DLRP/",
+    "CaliforniaImportantFarmland_2022/MapServer/0/query",
+    "?geometry=",
+    paste(bbox, collapse = ","),
+    "&geometryType=esriGeometryEnvelope&inSR=4326",
+    "&spatialRel=esriSpatialRelIntersects",
+    "&outFields=*&outSR=4326&f=geojson"
+  )
+  st_write(st_read(url, quiet = TRUE), out, delete_dsn = TRUE, quiet = TRUE)
+  invisible(out)
+}
 
 main <- function(args, bbox) {
   dataset <- args[[1]]
@@ -57,7 +83,7 @@ main <- function(args, bbox) {
     dataset,
     counties = counties(out),
     watersheds = watersheds(out, bbox),
-    farmland = farmland(out),
+    farmland = farmland(out, bbox),
     stop(paste("unknown dataset:", dataset))
   )
 }

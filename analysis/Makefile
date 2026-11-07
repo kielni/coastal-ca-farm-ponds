@@ -4,7 +4,7 @@
 #   make -f analysis/Makefile <target>
 
 RAW = data/raw
-R = analysis/R
+DOWNLOAD = analysis/download
 
 .PHONY: deps lint-r download
 
@@ -25,10 +25,13 @@ lint-r:
 	air format --check analysis
 	Rscript -e 'lints <- lintr::lint_dir("analysis"); print(lints); quit(status = length(lints) > 0)'
 
-download: $(RAW)/counties.gpkg $(RAW)/watersheds.gpkg
+download: $(RAW)/counties.gpkg $(RAW)/watersheds.gpkg $(RAW)/farmland.gpkg
 
 $(RAW)/counties.gpkg:
-	Rscript $(R)/study_area_download.R counties $@
+	Rscript $(DOWNLOAD)/study_area.R counties $@
 
 $(RAW)/watersheds.gpkg:
-	Rscript $(R)/study_area_download.R watersheds $@
+	Rscript $(DOWNLOAD)/study_area.R watersheds $@
+
+$(RAW)/farmland.gpkg:
+	Rscript $(DOWNLOAD)/study_area.R farmland $@
