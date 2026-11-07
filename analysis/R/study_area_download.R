@@ -5,6 +5,8 @@
 
 library(sf)
 
+source("analysis/R/constants.R")
+
 #' Download San Mateo and Santa Cruz county boundaries
 #'
 #' Source: US Census cartographic boundary file cb_2023_us_county_500k,
@@ -28,19 +30,15 @@ counties <- function(out) {
 #' https://hydro.nationalmap.gov/arcgis/rest/services/wbd/MapServer
 #'
 #' @param out Path for the output GeoPackage.
+#' @param bbox `sf` bbox in EPSG:4326; the query returns HU12 polygons that
+#'   intersect it.
 #' @return `out`, invisibly.
-watersheds <- function(out) {
-  # TODO: create bounding box to include Half Moon Bay to Santa Cruz
-  # Create a feature class. In Catalog, right-click your project geodatabase and
-  #  choose New → Feature Class. Make it a polygon with coordinate system WGS 1984 (EPSG:4326).
-  # Draw the box. On the Edit tab, open Create, choose the new layer, pick the Rectangle 
-  #  tool, and drag across the study area. Then click Save on the Edit tab.
-  # Read its extent. Right-click the layer and choose Properties → Source → Extent. 
-  #   Because the layer is in WGS 1984, it lists Top, Bottom, Left and Right in degrees.
-  # ?geometry=<Left>,<Bottom>,<Right>,<Top>
+watersheds <- function(out, bbox) {
+  # The service expects geometry as xmin,ymin,xmax,ymax (west,south,east,north).
   url <- paste0(
     "https://hydro.nationalmap.gov/arcgis/rest/services/wbd/MapServer/6/query",
-    "?geometry=-122.55,36.95,-121.95,37.5",
+    "?geometry=",
+    paste(bbox, collapse = ","),
     "&geometryType=esriGeometryEnvelope&inSR=4326",
     "&spatialRel=esriSpatialRelIntersects",
     "&outFields=*&outSR=4326&f=geojson"
@@ -49,21 +47,21 @@ watersheds <- function(out) {
   invisible(out)
 }
 
-farmland <- function(out) { 
+farmland <- function(out) {}
 
-}
-
-main <- function(args) {
+main <- function(args, bbox) {
   dataset <- args[[1]]
   out <- args[[2]]
-  switch(dataset,
+  message(paste("Downloading", dataset, "to", out))
+  switch(
+    dataset,
     counties = counties(out),
-    watersheds = watersheds(out),
+    watersheds = watersheds(out, bbox),
     farmland = farmland(out),
     stop(paste("unknown dataset:", dataset))
   )
 }
 
 if (sys.nframe() == 0) {
-  main(commandArgs(trailingOnly = TRUE))
+  main(commandArgs(trailingOnly = TRUE), study_bbox)
 }

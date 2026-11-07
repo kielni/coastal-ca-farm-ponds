@@ -25,7 +25,10 @@ lint-r:
 	air format --check analysis
 	Rscript -e 'lints <- lintr::lint_dir("analysis"); print(lints); quit(status = length(lints) > 0)'
 
-download: $(RAW)/counties.gpkg
+download: $(RAW)/counties.gpkg $(RAW)/watersheds.gpkg
 
 $(RAW)/counties.gpkg:
 	Rscript $(R)/study_area_download.R counties $@
+
+$(RAW)/watersheds.gpkg:
+	Rscript $(R)/study_area_download.R watersheds $@
