@@ -3,6 +3,9 @@
 # Build the proposal and the final report.
 pdf: docs/proposal.pdf docs/final.pdf
 
+# R targets (deps, lint, download) live in analysis/Makefile.
+include analysis/Makefile
+
 docs/proposal.pdf: docs/proposal.typ docs/details.typ docs/final.bib
 	typst compile docs/proposal.typ docs/proposal.pdf
 

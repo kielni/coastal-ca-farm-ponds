@@ -56,6 +56,12 @@ The analysis is in R; data exploration and experimental maps are in Python.
 
 4. Editor tooling:
    - [Air](https://posit-dev.github.io/air/editor-vscode.html) VSCode extension (formatter)
+   - [Air CLI](https://posit-dev.github.io/air/cli.html), used by `make lint`; the
+     extension's bundled binary isn't on your PATH:
+
+     ```sh
+     curl -LsSf https://github.com/posit-dev/air/releases/latest/download/air-installer.sh | sh
+     ```
    - VS Code R extension (REditorSupport) plus `languageserver` and `httpgd` in your user library (run outside the repo):
 
      ```sh

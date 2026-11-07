@@ -15,3 +15,6 @@ local.env
 local.arcgis.json
 .Renviron
 renv/library/
+data
+analysis/R/data
+pond_maps/data
