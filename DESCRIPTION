@@ -3,4 +3,5 @@ Description: Coastal California farm ponds analysis.
 Imports:
     lintr,
     sf,
-    tigris
+    tigris,
+    yaml

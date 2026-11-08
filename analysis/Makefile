@@ -30,8 +30,9 @@ download: $(RAW)/counties.gpkg $(RAW)/watersheds.gpkg $(RAW)/farmland.gpkg
 $(RAW)/counties.gpkg:
 	Rscript $(DOWNLOAD)/study_area.R counties $@
 
-$(RAW)/watersheds.gpkg:
+# Bbox queries: re-download when config/study_area.yml (study_bbox) changes.
+$(RAW)/watersheds.gpkg: config/study_area.yml
 	Rscript $(DOWNLOAD)/study_area.R watersheds $@
 
-$(RAW)/farmland.gpkg:
+$(RAW)/farmland.gpkg: config/study_area.yml
 	Rscript $(DOWNLOAD)/study_area.R farmland $@

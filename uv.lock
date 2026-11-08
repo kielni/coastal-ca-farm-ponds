@@ -660,6 +660,7 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "alidade" },
+    { name = "pyyaml" },
 ]
 
 [package.dev-dependencies]
@@ -669,7 +670,10 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "alidade", editable = "../../home/alidade" }]
+requires-dist = [
+    { name = "alidade", editable = "../../home/alidade" },
+    { name = "pyyaml", specifier = ">=6.0.3" },
+]
 
 [package.metadata.requires-dev]
 dev = [

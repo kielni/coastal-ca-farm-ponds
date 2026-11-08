@@ -1,9 +1,10 @@
-# Values shared by download and analysis steps.
+# Load shared values from config/*.yml and convert them to R types.
+# The YAML files hold the values and their sources; edit them there.
 
-#' Study area bounding box: Half Moon Bay to Santa Cruz, inland past the
-#' Coast Range crest. Drawn in ArcGIS Pro as a WGS 1984 rectangle; generous,
-#' since the study area step trims to watersheds and farmland.
-study_bbox <- sf::st_bbox(
-  c(xmin = -122.519531, ymin = 36.940888, xmax = -121.986694, ymax = 37.464827),
-  crs = 4326
+study_area <- yaml::read_yaml("config/study_area.yml")
+
+#' Study area bounding box as an `sf` bbox.
+study_bbox <- with(
+  study_area$study_bbox,
+  sf::st_bbox(c(xmin = xmin, ymin = ymin, xmax = xmax, ymax = ymax), crs = crs)
 )

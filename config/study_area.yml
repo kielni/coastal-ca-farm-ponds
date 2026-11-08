@@ -1,0 +1,32 @@
+# Study area values shared by the R analysis (analysis/) and Python maps
+# (pond_maps/).
+#
+# YAML notes: quote hex colors ("#1f78b4"; # starts a comment), words like
+# yes/no/on/off, and numeric codes with leading zeros (HUC codes).
+
+# City internal points (INTPTLAT, INTPTLONG), NAD83 (EPSG:4269).
+# Source: US Census Bureau, 2023 Gazetteer Files, California places.
+# https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2023_Gazetteer/2023_gaz_place_06.txt
+
+# Half Moon Bay city (GEOID 0631708)
+half_moon_bay:
+  lat: 37.467319
+  lng: -122.440485
+
+# Santa Cruz city (GEOID 0669112)
+santa_cruz:
+  lat: 36.974385
+  lng: -122.035268
+
+# Study area bounding box for downloads: Half Moon Bay to Santa Cruz, inland
+# past the Coast Range crest. West and east edges drawn in ArcGIS Pro as a
+# WGS 1984 rectangle. North and south edges are the city latitudes expanded
+# by 10 km (0.090096 degrees at 111 km per degree), so downloads include
+# whole watersheds around both cities; the study area step trims to the
+# city lines.
+study_bbox:
+  crs: 4326
+  xmin: -122.519531
+  ymin: 36.884289
+  xmax: -121.986694
+  ymax: 37.557415

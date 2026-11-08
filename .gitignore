@@ -18,3 +18,5 @@ renv/library/
 data
 analysis/R/data
 pond_maps/data
+pond_maps/output
+pond_maps/publish
