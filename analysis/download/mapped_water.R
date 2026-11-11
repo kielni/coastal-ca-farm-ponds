@@ -1,5 +1,6 @@
 # Download mapped water datasets for the study area:
 #   - wetland and deepwater polygons from the National Wetlands Inventory
+#   - water polygons from Overture Maps (derived from OpenStreetMap)
 
 library(sf)
 
@@ -51,6 +52,54 @@ wetlands <- function(out, bbox) {
   invisible(out)
 }
 
+#' Download Overture Maps water polygons for the study area
+#'
+#' Source: Overture Maps Foundation, base theme, `water` type, release
+#' 2026-10-21.0, read by bounding box from Overture's GeoParquet files with
+#' the overtureR package. Overture's water data comes from OpenStreetMap
+#' (`natural=water`, `water=*`, `waterway=*`). Use the same service as OmniWaterMask;
+#' they rejected Overpass API as unreliable. Data is
+#' (c) OpenStreetMap contributors, ODbL.
+#' https://docs.overturemaps.org/schema/reference/base/water/
+#'
+#' Keeps polygons with subtype `pond`, `reservoir`, `lake` or `water` (the
+#' catch-all for `natural=water` without a `water=*` type). A later step
+#' selects pond candidates.
+#'
+#' @param out Path for the output GeoPackage.
+#' @param bbox `sf` bbox in EPSG:4326; the query returns features that
+#'   intersect it.
+#' @return `out`, invisibly.
+overture_water <- function(out, bbox) {
+  # Pin the release so reruns return the same data; find newer releases with
+  # overtureR::latest_overture_release(). In November 2026 the study area
+  # bbox held 19461 water features, mostly streams (9712, lines) and
+  # swimming pools (7704, subtype human_made).
+  water <- overtureR::open_curtain(
+    "water",
+    spatial_filter = bbox,
+    release = "2026-10-21.0",
+    as_sf = TRUE
+  )
+  # 1091 polygons in November 2026: 303 pond, 168 reservoir (including 19
+  # class basin), 12 lake, 608 water.
+  keep <- water$subtype %in%
+    c("pond", "reservoir", "lake", "water") &
+    st_is(water, c("POLYGON", "MULTIPOLYGON"))
+  features <- water[keep, ]
+  features$name <- features$names$primary
+  features <- features[, c(
+    "id",
+    "subtype",
+    "class",
+    "name",
+    "is_intermittent",
+    "is_salt"
+  )]
+  st_write(features, out, delete_dsn = TRUE, quiet = TRUE)
+  invisible(out)
+}
+
 main <- function(args, bbox) {
   dataset <- args[[1]]
   out <- args[[2]]
@@ -58,6 +107,7 @@ main <- function(args, bbox) {
   switch(
     dataset,
     wetlands = wetlands(out, bbox),
+    overture_water = overture_water(out, bbox),
     stop(paste("unknown dataset:", dataset))
   )
 }

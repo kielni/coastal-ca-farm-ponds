@@ -1,7 +1,11 @@
 Type: project
 Description: Coastal California farm ponds analysis.
+# cpp11: not used directly. overtureR requires it indirectly.
+# pak installs tidyr as a binary and skips cpp11.
 Imports:
+    cpp11,
     lintr,
+    overtureR,
     sf,
     tigris,
     yaml

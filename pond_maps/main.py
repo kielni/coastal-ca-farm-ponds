@@ -3,8 +3,10 @@ from alidade.models import Map
 from .layers.cities import cities
 from .layers.coastal_watersheds import coastal_watersheds
 from .layers.counties import counties
+from .layers.farm_overture_water import farm_overture_water
 from .layers.farm_wetlands import farm_pond_points
 from .layers.farmland import farmland, farmland_context
+from .layers.overture_water import overture_water
 from .layers.study_area_box import study_area_box
 from .layers.study_area_limits import study_area_limits
 from .layers.watersheds import watersheds
@@ -35,6 +37,8 @@ map_wetlands = Map(
     # (coastline and eastern ridge limit) plus north/south limits as context.
     layers=[
         farm_pond_points,
+        farm_overture_water,
+        overture_water,
         study_area_limits,
         farmland_context,
         coastal_watersheds,

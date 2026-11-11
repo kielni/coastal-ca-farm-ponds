@@ -24,6 +24,10 @@ __all__ = [
     "NWI_LAKE",
     "NWI_POND",
     "NWI_RIVERINE",
+    "OVERTURE_LAKE",
+    "OVERTURE_POND",
+    "OVERTURE_RESERVOIR",
+    "OVERTURE_WATER",
     "STUDY_AREA_LINE",
     "TRANSPARENT",
     "WATERSHED_LINE",
@@ -56,3 +60,10 @@ NWI_LAKE = Color.from_hex("#13007c")  # 19, 0, 124
 NWI_RIVERINE = Color.from_hex("#0190bf")  # 1, 144, 191
 NWI_ESTUARINE = Color.from_hex("#66c2a5")  # 102, 194, 165
 NWI_DEEPWATER = Color.from_hex("#007c88")  # 0, 124, 136
+
+# Overture Maps water subtypes (subtype); see layers/overture_water.py.
+# Distinct from the NWI colors so the two sources read apart when overlaid.
+OVERTURE_POND = Color.from_hex("#1f78b4")
+OVERTURE_RESERVOIR = Color.from_hex("#6a3d9a")
+OVERTURE_LAKE = Color.from_hex("#08306b")
+OVERTURE_WATER = Color.from_hex("#a6cee3")
