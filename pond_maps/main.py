@@ -3,16 +3,14 @@ from alidade.models import Map
 from .layers.cities import cities
 from .layers.coastal_watersheds import coastal_watersheds
 from .layers.counties import counties
-from .layers.farmland import farmland
+from .layers.farm_wetlands import farm_pond_points
+from .layers.farmland import farmland, farmland_context
 from .layers.study_area_box import study_area_box
 from .layers.study_area_limits import study_area_limits
 from .layers.watersheds import watersheds
 from .util import CRS, EXTENT
 
-"""
-1: Farm Ponds
-"""
-map_main = Map(
+map_study_area = Map(
     id="pond_maps",
     title="Farm Ponds",
     crs=CRS,
@@ -28,5 +26,20 @@ map_main = Map(
     ],
 )
 
-maps = [map_main]
-spec = map_main
+map_wetlands = Map(
+    id="pond_maps",
+    title="Farm Ponds",
+    crs=CRS,
+    extent=EXTENT,
+    # Wetlands in full color on top; muted farmland and the coastal zone
+    # (coastline and eastern ridge limit) plus north/south limits as context.
+    layers=[
+        farm_pond_points,
+        study_area_limits,
+        farmland_context,
+        coastal_watersheds,
+    ],
+)
+
+maps = [map_study_area, map_wetlands]
+spec = map_wetlands

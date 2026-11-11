@@ -31,7 +31,12 @@ from alidade.models import (
     Symbol,
 )
 
-from ..palette import FARMLAND_EDGE, FMMP_FARMLAND, FMMP_GRAZING, FMMP_WATER
+from ..palette import (
+    FARMLAND_EDGE,
+    FMMP_FARMLAND,
+    FMMP_GRAZING,
+    FMMP_WATER,
+)
 from ..util import CRS, clip_study_area
 from .coastal_watersheds import coastal_watersheds
 
@@ -99,4 +104,38 @@ farmland = Layer(
     geometry_type="Polygon",
     renderer=RuleRenderer(rules_key="land_use", rules=_rules, symbols=_symbols),
     action=PythonAction(fn=build_farmland),
+)
+
+# Same data and colors, with Water hidden, as context under the ponds in
+# map_wetlands.
+_context_classes = [c for c in _CLASSES if c[0] != "water"]
+
+farmland_context = farmland.model_copy(
+    update={
+        "renderer": RuleRenderer(
+            rules_key="land_use",
+            rules=[
+                Rule(
+                    key=f"land_use_{value}",
+                    label=label,
+                    filter=f"\"land_use\" = '{value}'",
+                    symbol_index=i,
+                )
+                for i, (value, label, _) in enumerate(_context_classes)
+            ],
+            symbols=[
+                Symbol(
+                    type="fill",
+                    layers=[
+                        SimpleFill(
+                            color=color,
+                            outline_color=FARMLAND_EDGE,
+                            outline_width=0.1,
+                        )
+                    ],
+                )
+                for _, _, color in _context_classes
+            ],
+        )
+    }
 )

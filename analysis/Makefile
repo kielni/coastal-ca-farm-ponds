@@ -25,7 +25,8 @@ lint-r:
 	air format --check analysis
 	Rscript -e 'lints <- lintr::lint_dir("analysis"); print(lints); quit(status = length(lints) > 0)'
 
-download: $(RAW)/counties.gpkg $(RAW)/watersheds.gpkg $(RAW)/farmland.gpkg
+download: $(RAW)/counties.gpkg $(RAW)/watersheds.gpkg $(RAW)/farmland.gpkg \
+	$(RAW)/wetlands.gpkg
 
 $(RAW)/counties.gpkg:
 	Rscript $(DOWNLOAD)/study_area.R counties $@
@@ -36,3 +37,6 @@ $(RAW)/watersheds.gpkg: config/study_area.yml
 
 $(RAW)/farmland.gpkg: config/study_area.yml
 	Rscript $(DOWNLOAD)/study_area.R farmland $@
+
+$(RAW)/wetlands.gpkg: config/study_area.yml
+	Rscript $(DOWNLOAD)/mapped_water.R wetlands $@

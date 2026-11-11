@@ -17,6 +17,13 @@ __all__ = [
     "FMMP_FARMLAND",
     "FMMP_GRAZING",
     "FMMP_WATER",
+    "NWI_DEEPWATER",
+    "NWI_EMERGENT",
+    "NWI_ESTUARINE",
+    "NWI_FORESTED_SHRUB",
+    "NWI_LAKE",
+    "NWI_POND",
+    "NWI_RIVERINE",
     "STUDY_AREA_LINE",
     "TRANSPARENT",
     "WATERSHED_LINE",
@@ -26,7 +33,7 @@ __all__ = [
 # Boundaries
 COUNTY_LINE = Color.from_hex("#404040")
 WATERSHED_LINE = Color.from_hex("#2b6cb0")
-COASTAL_FILL = Color.from_hex("#efedf5")  # very light purple; blue read as water
+COASTAL_FILL = Color.from_hex("#f0f0f0")  # light gray; blue read as water
 COASTAL_LINE = Color.from_hex("#54278f")  # dark purple; distinct from COUNTY_LINE
 STUDY_AREA_LINE = COASTAL_LINE  # box edges match the ridgeline
 
@@ -39,3 +46,13 @@ FARMLAND_EDGE = Color.from_hex("#808080", alpha=80)
 FMMP_FARMLAND = Color.from_hex("#5aae61")
 FMMP_GRAZING = Color.from_hex("#dfc27d")
 FMMP_WATER = Color.from_hex("#9ecae1")
+
+# NWI wetland types (WETLAND_TYPE); see layers/wetlands.py. RGB values from
+# the Wetlands Mapper legend, https://www.fws.gov/node/268025.
+NWI_POND = Color.from_hex("#688cc0")  # 104, 140, 192
+NWI_EMERGENT = Color.from_hex("#7fc31c")  # 127, 195, 28
+NWI_FORESTED_SHRUB = Color.from_hex("#008837")  # 0, 136, 55
+NWI_LAKE = Color.from_hex("#13007c")  # 19, 0, 124
+NWI_RIVERINE = Color.from_hex("#0190bf")  # 1, 144, 191
+NWI_ESTUARINE = Color.from_hex("#66c2a5")  # 102, 194, 165
+NWI_DEEPWATER = Color.from_hex("#007c88")  # 0, 124, 136
