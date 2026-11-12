@@ -11,12 +11,16 @@ Keeps the original geometries and attributes, and uses the same subtype
 colors as layers/overture_water.py.
 """
 
+import logging
+
 import geopandas as gpd
 from alidade.models import BoundLayer, Layer, PythonAction
 
 from ..util import CRS
 from .farmland import farmland
 from .overture_water import overture_water
+
+log = logging.getLogger(__name__)
 
 
 def build_farm_overture_water(layer: BoundLayer) -> None:
@@ -32,6 +36,10 @@ def build_farm_overture_water(layer: BoundLayer) -> None:
     on_farm = water.loc[joined.index.unique()]
     layer.path.parent.mkdir(parents=True, exist_ok=True)
     on_farm.to_file(layer.path, driver="GPKG")
+    log.info(
+        f"farm_overture_water: kept {len(on_farm)} of {len(water)} Overture "
+        "water polygons on farm and grazing land"
+    )
 
 
 farm_overture_water = Layer(

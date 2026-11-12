@@ -7,6 +7,8 @@ points, NAD83), shared with the R analysis. The YAML file is this layer's
 raw_file, so editing the coordinates rebuilds the layer.
 """
 
+import logging
+
 import geopandas as gpd
 import yaml
 from alidade.models import (
@@ -22,6 +24,9 @@ from shapely.geometry import Point
 
 from ..palette import CITY_MARKER, CITY_MARKER_EDGE, WHITE
 from ..util import CRS
+
+log = logging.getLogger(__name__)
+
 
 # config/study_area.yml key → label shown on the map
 CITY_NAMES = {
@@ -40,6 +45,7 @@ def build_cities(layer: BoundLayer) -> None:
     gdf = gpd.GeoDataFrame({"name": names}, geometry=points, crs="EPSG:4269")
     layer.path.parent.mkdir(parents=True, exist_ok=True)
     gdf.to_crs(CRS).to_file(layer.path, driver="GPKG")
+    log.info(f"cities: wrote {len(gdf)} city points")
 
 
 cities = Layer(

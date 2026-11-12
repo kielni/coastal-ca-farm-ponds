@@ -7,6 +7,8 @@ lines run from the coast to the Coast Range crest instead of across the whole
 map. Display only; other layers clip to the coastal zone polygon.
 """
 
+import logging
+
 import geopandas as gpd
 from alidade.models import (
     BoundLayer,
@@ -22,6 +24,8 @@ from ..palette import STUDY_AREA_LINE
 from ..util import CRS
 from .coastal_watersheds import coastal_watersheds
 from .study_area_box import study_area_box
+
+log = logging.getLogger(__name__)
 
 
 def build_study_area_limits(layer: BoundLayer) -> None:
@@ -40,6 +44,10 @@ def build_study_area_limits(layer: BoundLayer) -> None:
     clipped = gpd.clip(edges, mask, keep_geom_type=True)
     layer.path.parent.mkdir(parents=True, exist_ok=True)
     clipped.to_file(layer.path, driver="GPKG")
+    log.info(
+        f"study_area_limits: kept {len(clipped)} of {len(edges)} north/south "
+        "edges inside the coastal zone"
+    )
 
 
 study_area_limits = Layer(

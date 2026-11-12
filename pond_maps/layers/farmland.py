@@ -20,6 +20,8 @@ config/study_area.yml.
 https://gis.conservation.ca.gov/server/rest/services/DLRP/CaliforniaImportantFarmland_2022/MapServer
 """
 
+import logging
+
 import geopandas as gpd
 from alidade.models import (
     BoundLayer,
@@ -39,6 +41,9 @@ from ..palette import (
 )
 from ..util import CRS, clip_study_area
 from .coastal_watersheds import coastal_watersheds
+
+log = logging.getLogger(__name__)
+
 
 # FMMP polygon_ty code → land use class; codes not listed are dropped.
 LAND_USE_BY_CODE = {
@@ -65,10 +70,14 @@ def build_farmland(layer: BoundLayer) -> None:
     (coastal_layer,) = layer.inputs
     gdf = gpd.read_file(layer.raw_path).to_crs(CRS)
     gdf["land_use"] = gdf["polygon_ty"].map(LAND_USE_BY_CODE)
-    gdf = gdf.dropna(subset=["land_use"])
-    clipped = clip_study_area(gdf, coastal_layer.path)
+    kept = gdf.dropna(subset=["land_use"])
+    clipped = clip_study_area(kept, coastal_layer.path)
     layer.path.parent.mkdir(parents=True, exist_ok=True)
     clipped.to_file(layer.path, driver="GPKG")
+    log.info(
+        f"farmland: kept {len(kept)} of {len(gdf)} FMMP polygons in listed "
+        f"categories; {len(clipped)} after clipping to the coastal zone"
+    )
 
 
 _rules = [

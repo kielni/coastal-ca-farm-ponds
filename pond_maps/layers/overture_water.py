@@ -13,6 +13,8 @@ type, queried by the study area bounding box in config/study_area.yml.
 https://docs.overturemaps.org/schema/reference/base/water/
 """
 
+import logging
+
 import geopandas as gpd
 from alidade.models import (
     BoundLayer,
@@ -33,6 +35,9 @@ from ..palette import (
 from ..util import CRS, clip_study_area
 from .coastal_watersheds import coastal_watersheds
 
+log = logging.getLogger(__name__)
+
+
 # (subtype value, legend label, fill color)
 _CLASSES = [
     ("pond", "Pond", OVERTURE_POND),
@@ -49,6 +54,10 @@ def build_overture_water(layer: BoundLayer) -> None:
     clipped = clip_study_area(gdf, coastal_layer.path)
     layer.path.parent.mkdir(parents=True, exist_ok=True)
     clipped.to_file(layer.path, driver="GPKG")
+    log.info(
+        f"overture_water: kept {len(clipped)} of {len(gdf)} Overture water "
+        "polygons after clipping to the coastal zone"
+    )
 
 
 _rules = [

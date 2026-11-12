@@ -11,6 +11,8 @@ layer 0, queried by the study area bounding box in config/study_area.yml.
 https://fwspublicservices.wim.usgs.gov/wetlandsmapservice/rest/services/Wetlands/MapServer/0
 """
 
+import logging
+
 import geopandas as gpd
 from alidade.models import (
     BoundLayer,
@@ -33,6 +35,9 @@ from ..palette import (
 )
 from ..util import CRS, clip_study_area
 from .coastal_watersheds import coastal_watersheds
+
+log = logging.getLogger(__name__)
+
 
 # (rule key, WETLAND_TYPE value, fill color); the study area download has
 # these seven types.
@@ -59,6 +64,10 @@ def build_wetlands(layer: BoundLayer) -> None:
     clipped = clip_study_area(gdf, coastal_layer.path)
     layer.path.parent.mkdir(parents=True, exist_ok=True)
     clipped.to_file(layer.path, driver="GPKG")
+    log.info(
+        f"wetlands: kept {len(clipped)} of {len(gdf)} NWI polygons after "
+        "clipping to the coastal zone"
+    )
 
 
 _rules = [

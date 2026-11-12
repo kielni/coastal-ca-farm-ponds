@@ -15,6 +15,8 @@ In this download, every HU12 in these two HU8s drains to OCEAN through its
 `tohuc` chain; HU8s 18050003 and 18050004 drain to San Francisco Bay.
 """
 
+import logging
+
 import geopandas as gpd
 from alidade.models import (
     BoundLayer,
@@ -29,6 +31,9 @@ from ..palette import COASTAL_FILL, COASTAL_LINE
 from ..util import CRS
 from .counties import counties
 from .study_area_box import study_area_box
+
+log = logging.getLogger(__name__)
+
 
 # HU8 subbasins that drain to the Pacific (quoted: leading digits matter).
 COASTAL_HU8 = (
@@ -50,6 +55,10 @@ def build_coastal_watersheds(layer: BoundLayer) -> None:
     clipped = gpd.clip(in_counties, box_mask, keep_geom_type=True)
     layer.path.parent.mkdir(parents=True, exist_ok=True)
     clipped.to_file(layer.path, driver="GPKG")
+    log.info(
+        f"coastal_watersheds: dissolved {len(coastal)} of {len(gdf)} HU12s "
+        f"into {len(clipped)} coastal zone polygon(s)"
+    )
 
 
 coastal_watersheds = Layer(

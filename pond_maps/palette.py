@@ -28,6 +28,9 @@ __all__ = [
     "OVERTURE_POND",
     "OVERTURE_RESERVOIR",
     "OVERTURE_WATER",
+    "POND_BOTH",
+    "POND_NWI_ONLY",
+    "POND_OVERTURE_ONLY",
     "STUDY_AREA_LINE",
     "TRANSPARENT",
     "WATERSHED_LINE",
@@ -67,3 +70,13 @@ OVERTURE_POND = Color.from_hex("#1f78b4")
 OVERTURE_RESERVOIR = Color.from_hex("#6a3d9a")
 OVERTURE_LAKE = Color.from_hex("#08306b")
 OVERTURE_WATER = Color.from_hex("#a6cee3")
+
+# Farm pond source agreement (source); see layers/farm_pond_sources.py.
+# Saturated hues that stand out on the light map and differ from each other
+# in hue and lightness: magenta (NWI), orange (Overture), dark gray (both).
+# Avoids blue (reads as water), red (reads as bad), purple (matches
+# COASTAL_LINE) and green (matches FMMP_FARMLAND). Marker shapes in
+# layers/farm_pond_sources.py separate the classes too.
+POND_NWI_ONLY = Color.from_hex("#c51b7d")
+POND_OVERTURE_ONLY = Color.from_hex("#e66101")
+POND_BOTH = Color.from_hex("#4d4d4d")

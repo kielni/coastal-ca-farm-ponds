@@ -13,6 +13,8 @@ Built in the project CRS (meters), so the north and south edges follow UTM
 grid lines rather than lines of latitude.
 """
 
+import logging
+
 import geopandas as gpd
 from alidade.models import (
     BoundLayer,
@@ -29,6 +31,8 @@ from ..util import CRS
 from .cities import CITY_NAMES, cities
 from .counties import counties
 
+log = logging.getLogger(__name__)
+
 
 def build_study_area_box(layer: BoundLayer) -> None:
     """Write a box between the city points across the counties."""
@@ -42,6 +46,7 @@ def build_study_area_box(layer: BoundLayer) -> None:
     gdf = gpd.GeoDataFrame({"name": ["study area box"]}, geometry=[geometry], crs=CRS)
     layer.path.parent.mkdir(parents=True, exist_ok=True)
     gdf.to_file(layer.path, driver="GPKG")
+    log.info(f"study_area_box: wrote {len(gdf)} study area box")
 
 
 study_area_box = Layer(
