@@ -7,6 +7,7 @@ requires-python = ">=3.14"
 dependencies = [
     "alidade",
     "geopandas>=1.2.0",
+    "omniwatermask==0.7.0b1",
     "pyyaml>=6.0.3",
 ]
 

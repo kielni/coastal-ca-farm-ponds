@@ -25,8 +25,14 @@ lint-r:
 	air format --check analysis
 	Rscript -e 'lints <- lintr::lint_dir("analysis"); print(lints); quit(status = length(lints) > 0)'
 
+# naip download uses requester-pays AWS: the NAIP VRT downloads 45 tiles
+# (19.9 GB) from s3://naip-analytic in us-west-2. Requires an AWS account with
+# credentials that paws (community-maintained AWS SDK for R) can find.
+# The data transfer cost is about $1.80 for all 45 tiles. It takes about 35
+# minutes; and likely needs a few restarts due to connection errors (already
+# downloaded tiles are skipped).
 download: $(RAW)/counties.gpkg $(RAW)/watersheds.gpkg $(RAW)/farmland.gpkg \
-	$(RAW)/wetlands.gpkg $(RAW)/overture_water.gpkg
+	$(RAW)/wetlands.gpkg $(RAW)/overture_water.gpkg $(RAW)/naip/naip_2022.vrt
 
 $(RAW)/counties.gpkg:
 	Rscript $(DOWNLOAD)/study_area.R counties $@
@@ -43,3 +49,15 @@ $(RAW)/wetlands.gpkg: config/study_area.yml
 
 $(RAW)/overture_water.gpkg: config/study_area.yml
 	Rscript $(DOWNLOAD)/mapped_water.R overture_water $@
+
+# Needs data/derived/farmland.gpkg from pond_maps. Free (Planetary Computer
+# STAC search, no account). Rebuilding it reruns the VRT rule below, which
+# downloads any needed tiles missing from $(RAW)/naip from paid AWS storage
+# (see download).
+$(RAW)/naip_tiles.gpkg: config/study_area.yml data/derived/farmland.gpkg
+	Rscript $(DOWNLOAD)/naip.R naip_tiles $@
+
+# Downloads missing tiles, then builds the VRT.
+# See note above about costs and AWS setup requirements.
+$(RAW)/naip/naip_2022.vrt: $(RAW)/naip_tiles.gpkg
+	Rscript $(DOWNLOAD)/naip.R naip_vrt $@

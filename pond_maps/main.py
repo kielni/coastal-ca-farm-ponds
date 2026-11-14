@@ -7,6 +7,7 @@ from .layers.farm_overture_water import farm_overture_water
 from .layers.farm_pond_sources import farm_pond_sources
 from .layers.farm_wetlands import farm_pond_points
 from .layers.farmland import farmland, farmland_context
+from .layers.farmland_buffer import farmland_buffer
 from .layers.overture_water import overture_water
 from .layers.study_area_box import study_area_box
 from .layers.study_area_limits import study_area_limits
@@ -47,6 +48,8 @@ map_wetlands = Map(
         overture_water,
         study_area_limits,
         coastal_watersheds,
+        # Hidden; listed so alidade-build builds it for the NAIP download.
+        farmland_buffer,
     ],
 )
 

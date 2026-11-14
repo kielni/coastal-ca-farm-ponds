@@ -10,11 +10,12 @@
 
 ## Processing Steps
 
-1. **Coastal zone (Pacific-draining watersheds)** — Dissolve coastal HU12s; clip to the counties, then the study area box
-2. **Water (Overture Maps)** — Clip Overture water polygons to the coastal zone (study area)
-3. **Study area limits** — Clip the box's north and south edges to the coastal zone
-4. **Water on Farm and Grazing Land (Overture Maps)** — Keep Overture water polygons whose representative point lies inside
-5. **Farm Ponds by Source (NWI, Overture)** — Cluster intersecting NWI and Overture farm ponds and label each
+1. **Farm and Grazing Land, 100 m Buffer** — Buffer FMMP farmland, grazing and water polygons by 100 m and merge
+2. **Coastal zone (Pacific-draining watersheds)** — Dissolve coastal HU12s; clip to the counties, then the study area box
+3. **Water (Overture Maps)** — Clip Overture water polygons to the coastal zone (study area)
+4. **Study area limits** — Clip the box's north and south edges to the coastal zone
+5. **Water on Farm and Grazing Land (Overture Maps)** — Keep Overture water polygons whose representative point lies inside
+6. **Farm Ponds by Source (NWI, Overture)** — Cluster intersecting NWI and Overture farm ponds and label each
 
 ## Data Flow
 
@@ -29,5 +30,6 @@ flowchart LR
     coastal_watersheds --> study_area_limits
     study_counties --> coastal_watersheds
     study_area_box --> coastal_watersheds
+    fmmp_farmland --> fmmp_farmland_buffer
 ```
 <!-- auto:end -->
