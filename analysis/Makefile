@@ -5,8 +5,10 @@
 
 RAW = data/raw
 DOWNLOAD = analysis/download
+DERIVED = data/derived
+DERIVE = analysis/derive
 
-.PHONY: deps lint-r download
+.PHONY: deps lint-r download derive
 
 # Install R packages listed in DESCRIPTION and record them in renv.lock.
 # Pass package names explicitly: with pak enabled, a bare renv::install()
@@ -61,3 +63,13 @@ $(RAW)/naip_tiles.gpkg: config/study_area.yml data/derived/farmland.gpkg
 # See note above about costs and AWS setup requirements.
 $(RAW)/naip/naip_2022.vrt: $(RAW)/naip_tiles.gpkg
 	Rscript $(DOWNLOAD)/naip.R naip_vrt $@
+
+derive: $(DERIVED)/water_mask/water_mask_2022.vrt
+
+# Runs OmniWaterMask (Python, tools/water_mask.py) on the 45 NAIP tiles,
+# then mosaics the masks in R. About 65 s per tile, 50 minutes for all 45
+# (November 2026); tiles that already have a mask are skipped, so a rerun
+# continues after a failure.
+$(DERIVED)/water_mask/water_mask_2022.vrt: $(RAW)/naip/naip_2022.vrt
+	uv run python tools/water_mask.py $(DERIVED)/water_mask $(RAW)/naip/*.tif
+	Rscript $(DERIVE)/water_mask.R $@

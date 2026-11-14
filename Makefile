@@ -14,9 +14,9 @@ docs/final.pdf: docs/final.typ docs/details.typ docs/final.bib
 
 # Format and lint Python code (ruff), then type-check it (mypy).
 lint:
-	uv run ruff format pond_maps
-	uv run ruff check pond_maps
-	uv run mypy pond_maps
+	uv run ruff format pond_maps tools
+	uv run ruff check pond_maps tools
+	uv run mypy pond_maps tools
 
 clean:
 	rm -f docs/proposal.pdf docs/final.pdf

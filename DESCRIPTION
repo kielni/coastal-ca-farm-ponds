@@ -9,6 +9,7 @@ Imports:
     logger,
     overtureR,
     paws,
+    reticulate,
     sf,
     tigris,
     yaml
