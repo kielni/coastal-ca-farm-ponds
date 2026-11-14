@@ -12,6 +12,11 @@
 # Vector (anything ogrinfo reads): draws every layer's features black on
 # white, sized so the longer side is 4096 pixels. Fills every pixel a
 # feature touches, so narrow polygons and lines stay visible.
+#
+# Requires the GDAL command-line tools (gdalinfo, gdal_translate, ogrinfo,
+# gdal_rasterize) and jq on the PATH, for example from Homebrew
+# (brew install gdal jq). These are system installs, not R or Python
+# dependencies, so DESCRIPTION and pyproject.toml don't record them.
 
 set -euo pipefail
 

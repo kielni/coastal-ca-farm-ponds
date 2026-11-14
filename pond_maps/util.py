@@ -28,5 +28,5 @@ def clip_study_area(gdf: gpd.GeoDataFrame, coastal_path: Path) -> gpd.GeoDataFra
     Range crest, from Half Moon Bay to Santa Cruz (plus 1000 m). Drops line
     and point slivers left along clip edges.
     """
-    coastal = gpd.read_file(coastal_path).to_crs(gdf.crs)
+    coastal = gpd.read_file(coastal_path).to_crs(CRS)
     return gpd.clip(gdf, coastal, keep_geom_type=True)

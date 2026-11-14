@@ -5,15 +5,13 @@ from .layers.coastal_watersheds import coastal_watersheds
 from .layers.counties import counties
 from .layers.farm_overture_water import farm_overture_water
 from .layers.farm_pond_sources import farm_pond_sources
-from .layers.farm_wetlands import farm_pond_points
-from .layers.farmland import farmland, farmland_context
+from .layers.farmland import farmland
 from .layers.farmland_buffer import farmland_buffer
 from .layers.overture_water import overture_water
 from .layers.study_area_box import study_area_box
 from .layers.study_area_limits import study_area_limits
 from .layers.watersheds import watersheds
 from .util import CRS, EXTENT
-from .layers.farm_wetlands import farm_wetlands
 
 map_study_area = Map(
     id="pond_maps",

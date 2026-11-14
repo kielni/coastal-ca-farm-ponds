@@ -14,6 +14,7 @@ grid lines rather than lines of latitude.
 """
 
 import logging
+from typing import cast
 
 import geopandas as gpd
 from alidade.models import (
@@ -24,7 +25,7 @@ from alidade.models import (
     SingleSymbol,
     Symbol,
 )
-from shapely.geometry import box
+from shapely.geometry import Point, box
 
 from ..palette import STUDY_AREA_LINE, TRANSPARENT
 from ..util import CRS
@@ -38,9 +39,9 @@ def build_study_area_box(layer: BoundLayer) -> None:
     """Write a box between the city points across the counties."""
     cities_layer, counties_layer = layer.inputs
     points = gpd.read_file(cities_layer.path).to_crs(CRS).set_index("name")
-    north = points.loc[CITY_NAMES["half_moon_bay"]].geometry.y + 1000
+    north = cast(Point, points.geometry.loc[CITY_NAMES["half_moon_bay"]]).y + 1000
     # 3000 m reaches the coast southwest of Santa Cruz (Lighthouse Point).
-    south = points.loc[CITY_NAMES["santa_cruz"]].geometry.y - 3000
+    south = cast(Point, points.geometry.loc[CITY_NAMES["santa_cruz"]]).y - 3000
     minx, _, maxx, _ = gpd.read_file(counties_layer.path).to_crs(CRS).total_bounds
     geometry = box(minx - 1000, south, maxx + 1000, north)
     gdf = gpd.GeoDataFrame({"name": ["study area box"]}, geometry=[geometry], crs=CRS)
