@@ -2,6 +2,7 @@
 #   - wetland and deepwater polygons from the National Wetlands Inventory
 #   - water polygons from Overture Maps (derived from OpenStreetMap)
 
+library(logger)
 library(sf)
 
 source("analysis/constants.R")
@@ -103,7 +104,7 @@ overture_water <- function(out, bbox) {
 main <- function(args, bbox) {
   dataset <- args[[1]]
   out <- args[[2]]
-  message(paste("Downloading", dataset, "to", out))
+  log_info("Downloading {dataset} to {out}")
   switch(
     dataset,
     wetlands = wetlands(out, bbox),

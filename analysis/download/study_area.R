@@ -3,6 +3,7 @@
 #   - watersheds from Watershed Boundary Dataset
 #   - farm and grazing land use areas from Farmland Mapping and Monitoring
 
+library(logger)
 library(sf)
 
 source("analysis/constants.R")
@@ -78,7 +79,7 @@ farmland <- function(out, bbox) {
 main <- function(args, bbox) {
   dataset <- args[[1]]
   out <- args[[2]]
-  message(paste("Downloading", dataset, "to", out))
+  log_info("Downloading {dataset} to {out}")
   switch(
     dataset,
     counties = counties(out),
