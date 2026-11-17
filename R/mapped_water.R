@@ -1,11 +1,6 @@
 # Download mapped water datasets for the study area:
-#   - wetland and deepwater polygons from the National Wetlands Inventory
+#   - wetland and deepwater polygons from the National Wetlands Inventory (NWI)
 #   - water polygons from Overture Maps (derived from OpenStreetMap)
-
-library(logger)
-library(sf)
-
-source("analysis/constants.R")
 
 #' Download National Wetlands Inventory polygons for the study area
 #'
@@ -19,15 +14,15 @@ source("analysis/constants.R")
 #'   intersect it.
 #' @return `out`, invisibly.
 wetlands <- function(out, bbox) {
-  # The service returns at most 500 features per request; the study area
-  # bbox matched 7771 in November 2026. Request pages with resultOffset until
-  # one comes back short. Ordering by OBJECTID keeps pages from overlapping.
-  # Pages hold 250, not 500: the last features are large polygons, and in
-  # November 2026 a 500-feature GeoJSON page over them returned HTTP 500,
-  # while 250-feature pages succeeded (largest 24 MB). (GDAL's ESRIJSON
-  # driver can page on its own, but it stopped at 7500 features after a
-  # failed page without raising an error.)
-  page_size <- 250
+  logger::log_info(
+    "Loading National Wetlands Inventory polygons from ",
+    "fwspublicservices.wim.usgs.gov"
+  )
+  # The service returns at most 500 features per request; request 100 at a time to
+  # avoid server errors.
+  # The study area bbox matched 7771 in November 2026. Request pages with resultOffset
+  # until one comes back short. Ordering by OBJECTID keeps pages from overlapping.
+  page_size <- 100
   url <- paste0(
     "https://fwspublicservices.wim.usgs.gov/wetlandsmapservice/rest/",
     "services/Wetlands/MapServer/0/query",
@@ -43,13 +38,17 @@ wetlands <- function(out, bbox) {
   pages <- list()
   repeat {
     offset <- length(pages) * page_size
-    page <- st_read(paste0(url, "&resultOffset=", offset), quiet = TRUE)
+    logger::log_info(
+      "\tloading from offset {offset}"
+    )
+    page <- sf::st_read(paste0(url, "&resultOffset=", offset), quiet = TRUE)
     pages[[length(pages) + 1]] <- page
     if (nrow(page) < page_size) break
   }
   features <- do.call(rbind, pages)
   stopifnot(!anyDuplicated(features$OBJECTID))
-  st_write(features, out, delete_dsn = TRUE, quiet = TRUE)
+  sf::st_write(features, out, delete_dsn = TRUE, quiet = TRUE)
+  logger::log_info("Wrote {nrow(features)} wetland polygons to {out}")
   invisible(out)
 }
 
@@ -72,8 +71,10 @@ wetlands <- function(out, bbox) {
 #'   intersect it.
 #' @return `out`, invisibly.
 overture_water <- function(out, bbox) {
-  # Pin the release so reruns return the same data; find newer releases with
-  # overtureR::latest_overture_release(). In November 2026 the study area
+  logger::log_info(
+    "Loading Overture Maps water features (release 2026-10-21.0) with overtureR"
+  )
+  # Pin the release so reruns return the same data. In November 2026 the study area
   # bbox held 19461 water features, mostly streams (9712, lines) and
   # swimming pools (7704, subtype human_made).
   water <- overtureR::open_curtain(
@@ -86,7 +87,7 @@ overture_water <- function(out, bbox) {
   # class basin), 12 lake, 608 water.
   keep <- water$subtype %in%
     c("pond", "reservoir", "lake", "water") &
-    st_is(water, c("POLYGON", "MULTIPOLYGON"))
+    sf::st_is(water, c("POLYGON", "MULTIPOLYGON"))
   features <- water[keep, ]
   features$name <- features$names$primary
   features <- features[, c(
@@ -97,22 +98,7 @@ overture_water <- function(out, bbox) {
     "is_intermittent",
     "is_salt"
   )]
-  st_write(features, out, delete_dsn = TRUE, quiet = TRUE)
+  sf::st_write(features, out, delete_dsn = TRUE, quiet = TRUE)
+  logger::log_info("Wrote {nrow(features)} water polygons to {out}")
   invisible(out)
-}
-
-main <- function(args, bbox) {
-  dataset <- args[[1]]
-  out <- args[[2]]
-  log_info("Downloading {dataset} to {out}")
-  switch(
-    dataset,
-    wetlands = wetlands(out, bbox),
-    overture_water = overture_water(out, bbox),
-    stop(paste("unknown dataset:", dataset))
-  )
-}
-
-if (sys.nframe() == 0) {
-  main(commandArgs(trailingOnly = TRUE), study_bbox)
 }

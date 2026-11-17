@@ -1,7 +1,7 @@
 """
 San Mateo and Santa Cruz county boundaries, clipped to the shoreline.
 
-Downloaded by the R pipeline (analysis/download/study_area.R, `counties`)
+Downloaded by the R pipeline (R/study_area.R, `counties`)
 from the US Census cartographic boundary file cb_2023_us_county_500k via the
 tigris package.
 https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.html

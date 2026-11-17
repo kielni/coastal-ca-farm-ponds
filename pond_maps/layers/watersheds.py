@@ -6,7 +6,7 @@ subbasins, clipped to the coastal zone, which is the study area
 Filters by HU8 code before clipping: bay-draining HU12s share borders with
 the coastal zone, and clipping them leaves zero-area slivers.
 
-Raw data downloaded by the R pipeline (analysis/download/study_area.R,
+Raw data downloaded by the R pipeline (R/study_area.R,
 `watersheds`) from the USGS WBD map service, layer 6, queried by the study
 area bounding box in config/study_area.yml. The service serves the current
 WBD.

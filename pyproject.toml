@@ -5,16 +5,24 @@ description = "Farm ponds final project: R analysis deliverable, alidade maps fo
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
-    "alidade",
     "geopandas>=1.2.0",
     "omniwatermask==0.7.0b1",
     "pyyaml>=6.0.3",
+    "rasterio>=1.5.2",
 ]
 
 [tool.uv.sources]
 alidade = { path = "../../home/alidade", editable = true }
 
+[tool.uv]
+# make targets and plain `uv run` install both groups. The R pipeline runs
+# OmniWaterMask with `uv run --no-default-groups`, which skips them, so it
+# works without the local alidade checkout.
+default-groups = ["dev", "maps"]
+
 [dependency-groups]
+# alidade maps (pond_maps), for exploration and cartography.
+maps = ["alidade"]
 dev = [
     "mypy>=2.4.1",
     "ruff>=0.17.3",
@@ -22,3 +30,8 @@ dev = [
     "types-pyyaml>=6.0.12.20261111",
     "types-shapely>=2.1.0.20261030",
 ]
+
+# rasterio ships no type information (no py.typed) and has no stub package.
+[[tool.mypy.overrides]]
+module = ["rasterio", "rasterio.*"]
+ignore_missing_imports = true

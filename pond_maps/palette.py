@@ -17,6 +17,7 @@ __all__ = [
     "FMMP_FARMLAND",
     "FMMP_GRAZING",
     "FMMP_WATER",
+    "NON_FARMLAND_SHADE",
     "NWI_DEEPWATER",
     "NWI_EMERGENT",
     "NWI_ESTUARINE",
@@ -24,13 +25,23 @@ __all__ = [
     "NWI_LAKE",
     "NWI_POND",
     "NWI_RIVERINE",
+    "OPEN_FRAC_25",
+    "OPEN_FRAC_50",
+    "OPEN_FRAC_75",
+    "OPEN_FRAC_100",
     "OVERTURE_LAKE",
     "OVERTURE_POND",
     "OVERTURE_RESERVOIR",
     "OVERTURE_WATER",
+    "OWM_WATER",
     "POND_BOTH",
     "POND_NWI_ONLY",
     "POND_OVERTURE_ONLY",
+    "SPECK_100",
+    "SPECK_300",
+    "SPECK_500",
+    "SPECK_1000",
+    "SPECK_LARGEST",
     "STUDY_AREA_LINE",
     "TRANSPARENT",
     "WATERSHED_LINE",
@@ -80,3 +91,20 @@ OVERTURE_WATER = Color.from_hex("#a6cee3")
 POND_NWI_ONLY = Color.from_hex("#c51b7d")
 POND_OVERTURE_ONLY = Color.from_hex("#e66101")
 POND_BOTH = Color.from_hex("#4d4d4d")
+# OmniWaterMask water areas: bright blue, distinct from OVERTURE_POND and NWI_POND.
+OWM_WATER = Color.from_hex("#0066ff")
+# OmniWaterMask specks by size, as outlines over NAIP imagery (owm_specks).
+# Bright, saturated hues for contrast with green and brown imagery.
+SPECK_100 = WHITE  # under 100 m²; red vanished on color infrared
+SPECK_300 = Color.from_hex("#ff7f00")  # 100-300 m²
+SPECK_500 = Color.from_hex("#ffff33")  # 300-500 m²
+SPECK_1000 = Color.from_hex("#ff00ff")  # 500-1000 m²
+SPECK_LARGEST = Color.from_hex("#00ffff")  # 1000 m² or more
+# OWM-300 areas by open_frac, the share left after opening (owm_300_shapes):
+# the same bright hues as the specks, cyan for the most pond-like.
+OPEN_FRAC_25 = WHITE  # under 0.25
+OPEN_FRAC_50 = Color.from_hex("#ff7f00")  # 0.25-0.5
+OPEN_FRAC_75 = Color.from_hex("#ffff33")  # 0.5-0.75
+OPEN_FRAC_100 = Color.from_hex("#00ffff")  # 0.75 or more
+# Light gray, semi-transparent, over land that isn't farm or grazing land.
+NON_FARMLAND_SHADE = Color.from_hex("#d9d9d9", alpha=170)

@@ -1,10 +1,35 @@
-.PHONY: pdf clean preview lint
+.PHONY: pdf clean preview lint deps lint-r analysis
 
 # Build the proposal and the final report.
 pdf: docs/proposal.pdf docs/final.pdf
 
-# R targets (deps, lint-r, download) live in analysis/Makefile.
-include analysis/Makefile
+# Run the R targets pipeline (_targets.R): downloads, NAIP imagery,
+# OmniWaterMask water masks, shape measures and size figures. targets skips
+# steps whose code and inputs are unchanged; targets::tar_outdated() lists
+# the steps the next run would rerun. The NAIP image download costs money;
+# see _targets.R. Run from the repo root so Rscript loads .Rprofile and
+# activates renv.
+analysis:
+	Rscript -e 'targets::tar_make()'
+
+# Install R packages listed in DESCRIPTION and record them in renv.lock.
+# Pass package names explicitly: with pak enabled, a bare renv::install()
+# treats the project as an R package and fails without a Package field.
+# Reruns when DESCRIPTION changes. renv skips rewriting an unchanged lockfile,
+# so touch it to keep Make from rerunning this rule every time.
+deps: renv.lock
+
+renv.lock: DESCRIPTION
+	Rscript -e 'renv::install(renv::dependencies("DESCRIPTION")$$Package); renv::snapshot()'
+	touch $@
+
+# Check R formatting (Air) and lint R code (lintr, configured in .lintr).
+# lint_dir() returns lints without failing, so exit nonzero when any exist.
+# Functions in R/ call packages with `pkg::`; attach ggplot2 so lintr finds
+# `.data`, the column pronoun used inside aes().
+lint-r:
+	air format --check R _targets.R
+	Rscript -e 'library(ggplot2); lints <- c(lintr::lint_dir("R"), lintr::lint("_targets.R")); print(lints); quit(status = length(lints) > 0)'
 
 docs/proposal.pdf: docs/proposal.typ docs/details.typ docs/final.bib
 	typst compile docs/proposal.typ docs/proposal.pdf

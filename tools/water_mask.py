@@ -1,10 +1,11 @@
 """
 Run OmniWaterMask on NAIP tiles and write one water mask per tile.
 
-A thin runner with no analysis logic, called from analysis/Makefile; the R
-pipeline downloads the tiles before it (analysis/download/naip.R) and builds
-the mask mosaic after it (analysis/derive/water_mask.R). OmniWaterMask is a
-Python library, so this step can't run in R.
+A thin runner with no analysis logic, called from the R targets pipeline
+(`water_masks()` in R/water_mask.R, target `water_mask_files` in _targets.R);
+the pipeline downloads the tiles before it (R/naip.R) and builds the mask
+mosaic after it. OmniWaterMask is a Python library, so this step can't run
+in R.
 
 Usage:
     uv run python tools/water_mask.py <output dir> <tile.tif> [<tile.tif> ...]

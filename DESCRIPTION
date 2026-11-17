@@ -4,12 +4,16 @@ Description: Coastal California farm ponds analysis.
 # pak installs tidyr as a binary and skips cpp11.
 Imports:
     cpp11,
+    ggplot2,
     jsonlite,
     lintr,
     logger,
     overtureR,
     paws,
-    reticulate,
+    processx,
     sf,
+    targets,
+    terra,
     tigris,
+    visNetwork,
     yaml

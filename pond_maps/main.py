@@ -1,13 +1,24 @@
-from alidade.models import Map
+from alidade.models import Extent, Map
 
 from .layers.cities import cities
 from .layers.coastal_watersheds import coastal_watersheds
 from .layers.counties import counties
 from .layers.farm_overture_water import farm_overture_water
+from .layers.farm_owm_water import farm_owm_water
 from .layers.farm_pond_sources import farm_pond_sources
 from .layers.farmland import farmland
 from .layers.farmland_buffer import farmland_buffer
 from .layers.overture_water import overture_water
+from .layers.owm_300_shapes import owm_300_shapes
+from .layers.owm_specks import (
+    farmland_outline,
+    naip_cir,
+    naip_false_color,
+    naip_true_color,
+    non_farmland,
+    owm_specks,
+    owm_specks_300,
+)
 from .layers.study_area_box import study_area_box
 from .layers.study_area_limits import study_area_limits
 from .layers.watersheds import watersheds
@@ -41,6 +52,7 @@ map_wetlands = Map(
     # Wetlands in full color on top; muted farmland and the coastal zone
     # (coastline and eastern ridge limit) plus north/south limits as context.
     layers=[
+        farm_owm_water,
         farm_pond_sources,
         farm_overture_water,
         overture_water,
@@ -51,5 +63,98 @@ map_wetlands = Map(
     ],
 )
 
-maps = [map_study_area, map_wetlands]
+# OmniWaterMask water areas by size over NAIP tile ca_m_3712246_ne, to help
+# choose the minimum pond size (TODO.md "water size distributions"). Open
+# pond_maps/output/project.qgs in QGIS and zoom to about 1:1000 to see
+# single 0.6 m pixels; toggle false color to tell shadows from water.
+map_specks = Map(
+    id="map_specks",
+    title="OmniWaterMask Water Areas by Size",
+    crs=CRS,
+    # Footprint of the NAIP tile (gdalinfo).
+    extent=Extent(xmin=560670, ymin=4129560, xmax=566658, ymax=4136940, crs=CRS),
+    layers=[owm_specks, naip_false_color, naip_true_color],
+)
+
+# The same tile, showing only water areas of 300 m² or more.
+map_specks_300 = map_specks.model_copy(
+    update={
+        "id": "map_specks_300",
+        "title": "OmniWaterMask Water Areas of 300 m² or More",
+        "layers": [owm_specks_300, naip_false_color, naip_true_color],
+    }
+)
+
+# 500 m detail of the same tile: the square on farm or grazing land with the
+# most small water areas (under 40 m², the smallest mapped Overture pond,
+# used as a reference size, not a cutoff), 138 of them, from
+# find_speck_window() in claude.py (500 m grid aligned to the tile corner,
+# 2026-11-14). The whole square is one FMMP Grazing Land polygon.
+map_speck_detail = Map(
+    id="map_speck_detail",
+    title="OmniWaterMask Water Areas, 500 m Detail",
+    crs=CRS,
+    extent=Extent(xmin=560670, ymin=4136060, xmax=561170, ymax=4136560, crs=CRS),
+    # Shading sits above the imagery and below the specks and outlines.
+    layers=[
+        owm_specks,
+        farmland_outline,
+        non_farmland,
+        naip_false_color,
+        naip_true_color,
+    ],
+)
+
+# The same 500 m square, showing only water areas of 300 m² or more.
+map_speck_detail_300 = map_speck_detail.model_copy(
+    update={
+        "id": "map_speck_detail_300",
+        "title": "OmniWaterMask Water Areas of 300 m² or More, 500 m Detail",
+        "layers": [owm_specks_300, *map_speck_detail.layers[1:]],
+    }
+)
+
+
+def cir_version(speck_map: Map) -> Map:
+    """Return a copy of a speck map drawn over color infrared NAIP only."""
+    layers = [
+        layer
+        for layer in speck_map.layers
+        if layer not in (naip_false_color, naip_true_color)
+    ]
+    return speck_map.model_copy(
+        update={
+            "id": f"{speck_map.id}_cir",
+            "title": f"{speck_map.title} (Color Infrared)",
+            "layers": [*layers, naip_cir],
+        }
+    )
+
+
+# OWM-300 areas on the speck tile, outlined by the share left after a 5 m
+# opening, to check whether shape tells ponds from creeks.
+map_owm_300_shapes = map_specks.model_copy(
+    update={
+        "id": "map_owm_300_shapes",
+        "title": "OWM-300 by Share Left After 5 m Opening",
+        "layers": [owm_300_shapes, naip_false_color, naip_true_color],
+    }
+)
+
+speck_maps = [
+    map_specks,
+    map_specks_300,
+    map_speck_detail,
+    map_speck_detail_300,
+    map_owm_300_shapes,
+]
+
+maps = [
+    map_study_area,
+    map_wetlands,
+    *speck_maps,
+    *[cir_version(speck_map) for speck_map in speck_maps],
+]
+# make build only builds the layers of spec; map_wetlands holds
+# farm_owm_water, which also writes the OWM-300 polygons.
 spec = map_wetlands

@@ -13,7 +13,7 @@ classes:
 Drops Urban and Built-up Land (D) and Other Land (X), then clips to the
 coastal zone, which is the study area (`util.clip_study_area`).
 
-Raw data downloaded by the R pipeline (analysis/download/study_area.R,
+Raw data downloaded by the R pipeline (R/study_area.R,
 `farmland`) from the California Department of Conservation FMMP 2022
 Important Farmland map service, queried by the study area bounding box in
 config/study_area.yml.

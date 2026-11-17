@@ -7,7 +7,7 @@ Keeps the subtypes and attributes from the download: `pond`, `reservoir`,
 `water=*` type). Overture's water data comes from OpenStreetMap;
 (c) OpenStreetMap contributors, ODbL.
 
-Raw data downloaded by the R pipeline (analysis/download/mapped_water.R,
+Raw data downloaded by the R pipeline (R/mapped_water.R,
 `overture_water`) from Overture Maps release 2026-10-21.0, base theme, water
 type, queried by the study area bounding box in config/study_area.yml.
 https://docs.overturemaps.org/schema/reference/base/water/

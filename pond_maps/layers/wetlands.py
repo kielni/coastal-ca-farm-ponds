@@ -5,7 +5,7 @@ the coastal zone, which is the study area (`util.clip_study_area`).
 Keeps all NWI wetland types and attributes; colors follow the Wetlands
 Mapper legend for `WETLAND_TYPE` (https://www.fws.gov/node/268025).
 
-Raw data downloaded by the R pipeline (analysis/download/mapped_water.R,
+Raw data downloaded by the R pipeline (R/mapped_water.R,
 `wetlands`) from the US Fish and Wildlife Service NWI Wetlands map service,
 layer 0, queried by the study area bounding box in config/study_area.yml.
 https://fwspublicservices.wim.usgs.gov/wetlandsmapservice/rest/services/Wetlands/MapServer/0
