@@ -26,10 +26,12 @@ renv.lock: DESCRIPTION
 # Check R formatting (Air) and lint R code (lintr, configured in .lintr).
 # lint_dir() returns lints without failing, so exit nonzero when any exist.
 # Functions in R/ call packages with `pkg::`; attach ggplot2 so lintr finds
-# `.data`, the column pronoun used inside aes().
+# `.data`, the column pronoun used inside aes(). lintr checks each file on
+# its own, so load R/ first (tar_source()) to let it find functions and
+# values that one file in R/ defines and another uses.
 lint-r:
 	air format --check R _targets.R
-	Rscript -e 'library(ggplot2); lints <- c(lintr::lint_dir("R"), lintr::lint("_targets.R")); print(lints); quit(status = length(lints) > 0)'
+	Rscript -e 'library(ggplot2); targets::tar_source(); lints <- c(lintr::lint_dir("R"), lintr::lint("_targets.R")); print(lints); quit(status = length(lints) > 0)'
 
 docs/proposal.pdf: docs/proposal.typ docs/details.typ docs/final.bib
 	typst compile docs/proposal.typ docs/proposal.pdf
