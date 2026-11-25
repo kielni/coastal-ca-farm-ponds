@@ -8,6 +8,8 @@ from alidade.color import BLACK, TRANSPARENT, WHITE, Color
 
 __all__ = [
     "BLACK",
+    "BOX_NWI",
+    "BOX_OWM",
     "CITY_MARKER",
     "CITY_MARKER_EDGE",
     "COASTAL_FILL",
@@ -35,8 +37,9 @@ __all__ = [
     "OVERTURE_WATER",
     "OWM_WATER",
     "POND_BOTH",
+    "POND_ID_LABEL",
     "POND_NWI_ONLY",
-    "POND_OVERTURE_ONLY",
+    "POND_OWM_ONLY",
     "SPECK_100",
     "SPECK_300",
     "SPECK_500",
@@ -84,13 +87,14 @@ OVERTURE_WATER = Color.from_hex("#a6cee3")
 
 # Farm pond source agreement (source); see layers/farm_pond_sources.py.
 # Saturated hues that stand out on the light map and differ from each other
-# in hue and lightness: magenta (NWI), orange (Overture), dark gray (both).
-# Avoids blue (reads as water), red (reads as bad), purple (matches
-# COASTAL_LINE) and green (matches FMMP_FARMLAND). Marker shapes in
-# layers/farm_pond_sources.py separate the classes too.
+# in hue and lightness: magenta (NWI only), orange (OmniWaterMask only),
+# blue (both, the likeliest ponds, so the one class drawn as water). Avoids
+# red (reads as bad), purple (matches COASTAL_LINE) and green (matches
+# FMMP_FARMLAND). Marker shapes in layers/farm_pond_sources.py separate the
+# classes too.
 POND_NWI_ONLY = Color.from_hex("#c51b7d")
-POND_OVERTURE_ONLY = Color.from_hex("#e66101")
-POND_BOTH = Color.from_hex("#4d4d4d")
+POND_OWM_ONLY = Color.from_hex("#e66101")
+POND_BOTH = Color.from_hex("#0066ff")
 # OmniWaterMask water areas: bright blue, distinct from OVERTURE_POND and NWI_POND.
 OWM_WATER = Color.from_hex("#0066ff")
 # OmniWaterMask specks by size, as outlines over NAIP imagery (owm_specks).
@@ -106,5 +110,14 @@ OPEN_FRAC_25 = WHITE  # under 0.25
 OPEN_FRAC_50 = Color.from_hex("#ff7f00")  # 0.25-0.5
 OPEN_FRAC_75 = Color.from_hex("#ffff33")  # 0.5-0.75
 OPEN_FRAC_100 = Color.from_hex("#00ffff")  # 0.75 or more
+# Pond bounding boxes over NAIP imagery (layers/pond_boxes.py): bright cyan
+# (NWI) and yellow (OmniWaterMask), far apart in hue and both visible on true
+# color and color infrared; magenta and orange read too alike there.
+BOX_NWI = Color.from_hex("#00ffff")
+BOX_OWM = Color.from_hex("#ffff33")
+# Pond id labels over the same imagery: white, readable on dark canopy and
+# distinct from both box colors; alidade writes no label halo to QGIS, so a
+# dark color vanishes there.
+POND_ID_LABEL = WHITE
 # Light gray, semi-transparent, over land that isn't farm or grazing land.
 NON_FARMLAND_SHADE = Color.from_hex("#d9d9d9", alpha=170)
