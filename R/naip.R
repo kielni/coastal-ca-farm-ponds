@@ -12,18 +12,18 @@
 #' bounding box. Match the year to the latest FMMP Important Farmland.
 #' https://planetarycomputer.microsoft.com/dataset/naip
 #'
-#' Keeps the tiles whose footprint intersects farmland or grazing land
+#' Keep the tiles where footprint intersects farmland or grazing land
 #' (`land_use`) in the coastal zone.
 #'
 #' @param out Path for the output GeoPackage.
 #' @param bbox `sf` bbox in EPSG:4326; the search returns tiles that
 #'   intersect it.
 #' @param farmland Path to the derived FMMP GeoPackage
-#'   (`data/derived/farmland.gpkg`, EPSG:26910) with a `land_use` column.
+#'   (`data/derived/coastal_farmland.gpkg`, EPSG:26910) with a `land_use` column.
 #' @return `out`, invisibly. Writes one footprint polygon per tile in
 #'   EPSG:4326 with `id`, `datetime`, `gsd`, `epsg` (the image's CRS),
 #'   `href` (image URL).
-naip_tiles <- function(out, bbox, farmland) {
+download_naip_tile_list <- function(out, bbox, farmland) {
   logger::log_info(
     "Loading NAIP 2022 tile list from planetarycomputer.microsoft.com (STAC)"
   )
@@ -96,12 +96,13 @@ naip_tiles <- function(out, bbox, farmland) {
 #' Before running, set up AWS credentials in any form the paws package supports.
 #' https://registry.opendata.aws/naip/
 #'
-#' Skips tiles already downloaded, so a rerun continues after a failure.
+#' Skip tiles already downloaded, so a rerun continues after a failure.
 #'
-#' @param tiles Path to the tile GeoPackage written by `naip_tiles()`.
+#' @param tiles Path to the tile GeoPackage written by
+#'   `download_naip_tile_list()`.
 #' @param dir Directory for the GeoTIFFs, named `<id>.tif`.
 #' @return Paths of the tiles' GeoTIFFs, invisibly.
-naip_images <- function(tiles, dir) {
+download_naip_tiles <- function(tiles, dir) {
   footprints <- sf::st_read(tiles, quiet = TRUE)
   # Keys look like ca/2022/60cm/rgbir_cog/37122/m_3712264_sw_10_060_20220519.tif:
   # the tile id without its "ca_" prefix, in a folder named for the first
@@ -144,9 +145,9 @@ naip_images <- function(tiles, dir) {
 #' the study area as one image.
 #'
 #' @param out Path for the VRT.
-#' @param images Paths of the tile GeoTIFFs, from `naip_images()`.
+#' @param images Paths of the tile GeoTIFFs, from `download_naip_tiles()`.
 #' @return `out`, invisibly.
-naip_vrt <- function(out, images) {
+build_naip_vrt <- function(out, images) {
   missing <- images[!file.exists(images)]
   if (length(missing) > 0) {
     stop(paste("missing NAIP tiles:", paste(missing, collapse = ", ")))
@@ -161,17 +162,16 @@ naip_vrt <- function(out, images) {
   invisible(out)
 }
 
-#' Mean NDWI and mean NIR over the NAIP cells inside each polygon
+#' Calculate mean NDWI and mean NIR over the NAIP cells inside each polygon
 #'
-#' Uses the cells whose centers lie inside the polygon. NDWI is McFeeters'
-#' (green - NIR) / (green + NIR), computed per cell, then averaged; water is
-#' usually above 0.
+#' Use cells whose centers lie inside the polygon. Compute NDWI
+#' (green - NIR) / (green + NIR) per cell, then average.
 #'
 #' @param polygons `sf` polygons in the raster's CRS (EPSG:26910).
 #' @param naip `SpatRaster` with NAIP bands red, green, blue, NIR.
 #' @return Data frame with `mean_ndwi` and `mean_nir`, one row per polygon,
 #'   in the order of `polygons`.
-feature_means <- function(polygons, naip) {
+calculate_ndwi_nir <- function(polygons, naip) {
   # Columns: ID (the polygon's row number), then red, green, blue, NIR.
   values <- terra::extract(naip, terra::vect(polygons))
   green <- values[[3]]

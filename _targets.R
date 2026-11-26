@@ -77,17 +77,21 @@ list(
   # It reruns only when the tile list changes, and skips tiles already downloaded.
   tar_target(
     naip_tiles_file,
-    naip_tiles("data/raw/naip_tiles.gpkg", study_bbox, farmland_file),
+    download_naip_tile_list(
+      "data/raw/naip_tiles.gpkg",
+      study_bbox,
+      farmland_file
+    ),
     format = "file"
   ),
   tar_target(
     naip_image_files,
-    naip_images(naip_tiles_file, "data/raw/naip"),
+    download_naip_tiles(naip_tiles_file, "data/raw/naip"),
     format = "file"
   ),
   tar_target(
     naip_vrt_file,
-    naip_vrt("data/raw/naip/naip_2022.vrt", naip_image_files),
+    build_naip_vrt("data/raw/naip/naip_2022.vrt", naip_image_files),
     format = "file"
   ),
 
