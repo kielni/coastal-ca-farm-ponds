@@ -1,26 +1,18 @@
 # Pipeline for the coastal California farm ponds analysis.
-#
 # Run from the repo root: `make analysis` (targets::tar_make()).
-# targets::tar_outdated() lists the steps the next run would rerun, and
-# targets::tar_visnetwork() draws the dependency graph.
-#
-# Targets that end in `_file` or `_files` are paths to files on disk
-# (format = "file"): targets reruns downstream steps when the file changes.
-# Functions are in R/.
 
 library(targets)
 
+# Load sf before each target runs, so sf objects read back from the store
+# keep their sf methods (subsetting `x[i, ]` drops the geometry otherwise).
+tar_option_set(packages = "sf")
 tar_source()
 
-# Minimum pond area, in square meters (m²): 300 m², a typical small-scale
-# aquaculture pond (Machena & Moehl 2001; Munthali et al. 2022; TODO.md
-# "size table"). The shape measures, size summary, source overlap and charts
-# all use it; targets reruns them when it changes.
+# Minimum pond area, in square meters (m²)
 min_area <- 300
 
 list(
   # Study area
-  # The bbox queries rerun when the study area bbox in config/study_area.yml changes.
   tar_target(study_area_file, "config/study_area.yml", format = "file"),
   tar_target(study_bbox, read_study_bbox(study_area_file)),
   tar_target(
@@ -28,19 +20,23 @@ list(
     counties("data/raw/counties.gpkg"),
     format = "file"
   ),
+
+  # Watershed Boundary Dataset, for coastal area
   tar_target(
     watersheds_file,
     watersheds("data/raw/watersheds.gpkg", study_bbox),
     format = "file"
   ),
-  # Farmland and grazing land
+
+  # Farmland Mapping and Monitoring Program, Important Farmland,
+  # for farm & grazing areas
   tar_target(
     fmmp_file,
     farmland("data/raw/farmland.gpkg", study_bbox),
     format = "file"
   ),
 
-  # Farm and grazing land in the coastal zone.
+  # Filter farm and grazing land to the coastal area.
   # TODO: port pond_maps layers/farmland.py (and the study_area_box and
   # coastal_watersheds layers it needs) to R; until then, pond_maps builds
   # this file from fmmp_file (make build), and R reruns when it changes.
@@ -50,11 +46,10 @@ list(
     format = "file"
   ),
 
-  # NAIP 2022 imagery for tiles on farm or grazing land.
-  # This download costs money: it downloads from s3://naip-analytic in us-west-2,
-  # a requester-pays AWS bucket. It needs AWS credentials that paws (the
-  # community-maintained AWS SDK for R) can find.
-  # The data consists of 45 tiles (19.9 GB). Cost is about $1.80, and takes about 35
+  # NAIP 2022 imagery for farm and grazing land areas.
+  # This download costs money: it downloads from a requester-pays AWS bucket.
+  # It requires AWS credentials that the paws package can use.
+  # It downloads 45 tiles, about 19.9 GB and $1.80; it takes about 35
   # minutes.
   # It reruns only when the tile list changes, and skips tiles already downloaded.
   tar_target(
@@ -157,13 +152,115 @@ list(
   ),
   tar_target(sizes, size_summary(areas, min_area)),
   tar_target(
-    overlap,
-    source_overlap(
+    source_layers,
+    read_source_layers(
       farm_wetlands_file,
       farm_overture_water_file,
       farm_owm_water_polygons_file,
       min_area
     )
+  ),
+  tar_target(overlap, source_overlap(source_layers)),
+
+  # Visual review of features only one source maps: 10 per source, from
+  # min_area to 1000 m², each with NAIP detail and context images (RGB and
+  # false color), mean NDWI and NIR, and a page, in
+  # data/derived/review/<source>_<id>/.
+  tar_target(
+    review_features,
+    pick_unique_features(source_layers, min_area, max_area = 1000, n = 10)
+  ),
+  tar_target(
+    review_files,
+    write_feature_reviews(
+      review_features,
+      naip_vrt_file,
+      "data/derived/review"
+    ),
+    format = "file"
+  ),
+
+  # Metric-based classification of OWM-300 areas, with NWI ponds as an
+  # independent reference (TODO.md "classification plan").
+  tar_target(
+    owm_metric_table,
+    owm_metrics(owm_small, source_layers, naip_vrt_file, min_area)
+  ),
+  # Candidate thresholds, from docs/metric_ecdf.png and
+  # docs/threshold_sweep.png (TODO.md "classification results"):
+  #   - open_frac >= 0.1: sits in the flat stretch from 0.05 to 0.25 and
+  #     keeps 95 of 96 NWI-confirmed areas; near 0, no part of the area is
+  #     wider than 10 m, which a 300 m² pond can't be.
+  #   - elongation <= 4: NWI-confirmed share flat from 4 to 6 (95 of 96).
+  #   - mean_ndwi >= 0: the published water threshold (McFeeters 1996), in
+  #     the table for comparison but not in the rule: it drops 11
+  #     NWI-confirmed areas.
+  tar_target(
+    thresholds,
+    data.frame(
+      metric = c("open_frac", "elongation", "mean_ndwi"),
+      threshold = c(0.1, 4, 0),
+      in_rule = c(TRUE, TRUE, FALSE),
+      # Shown after the threshold's counts on its chart.
+      note = c("", "", "published limit, not in rule")
+    )
+  ),
+  # One dot strip per metric (TODO.md "Visualizations", item 1).
+  tar_target(
+    metric_strip_files,
+    vapply(
+      metric_rules$metric,
+      \(metric) {
+        save_plot(
+          plot_metric_strip(owm_metric_table, thresholds, metric),
+          sprintf("docs/metric_strip_%s.png", metric),
+          width = 7,
+          height = 3.2
+        )
+      },
+      character(1),
+      USE.NAMES = FALSE
+    ),
+    format = "file"
+  ),
+  # Pond area by source (TODO.md "Visualizations", item 3).
+  tar_target(
+    area_agreement_file,
+    save_plot(
+      plot_area_agreement(
+        source_layers,
+        owm_metric_table,
+        thresholds,
+        min_area
+      ),
+      "docs/area_agreement.png",
+      width = 7,
+      height = 3.8
+    ),
+    format = "file"
+  ),
+  tar_target(
+    threshold_table_file,
+    write_csv(
+      threshold_counts(owm_metric_table, thresholds),
+      "docs/threshold_counts.csv"
+    ),
+    format = "file"
+  ),
+  tar_target(
+    metric_scatter_file,
+    save_plot(
+      plot_metric_scatter(
+        owm_metric_table,
+        thresholds,
+        "open_frac",
+        "elongation"
+      ),
+      "docs/metric_scatter.png",
+      width = 6,
+      height = 4.5
+    ),
+    format = "file"
   ),
 
   tar_target(
