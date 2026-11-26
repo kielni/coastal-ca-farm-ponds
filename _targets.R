@@ -17,14 +17,14 @@ list(
   tar_target(study_bbox, read_study_bbox(study_area_file)),
   tar_target(
     counties_file,
-    counties("data/raw/counties.gpkg"),
+    download_county_borders("data/raw/counties.gpkg"),
     format = "file"
   ),
 
   # Watershed Boundary Dataset, for coastal area
   tar_target(
     watersheds_file,
-    watersheds("data/raw/watersheds.gpkg", study_bbox),
+    download_watershed_boundaries("data/raw/watersheds.gpkg", study_bbox),
     format = "file"
   ),
 
@@ -32,17 +32,40 @@ list(
   # for farm & grazing areas
   tar_target(
     fmmp_file,
-    farmland("data/raw/farmland.gpkg", study_bbox),
+    download_fmmp_farmland("data/raw/farmland.gpkg", study_bbox),
+    format = "file"
+  ),
+
+  # Coastal zone: Pacific-draining watersheds within the counties, from
+  # Half Moon Bay to Santa Cruz.
+  tar_target(
+    box_file,
+    build_study_area_boundary(
+      "data/derived/study_box.gpkg",
+      study_area_file,
+      counties_file
+    ),
+    format = "file"
+  ),
+  tar_target(
+    coastal_file,
+    build_coastal_zone(
+      "data/derived/coastal_zone.gpkg",
+      watersheds_file,
+      counties_file,
+      box_file
+    ),
     format = "file"
   ),
 
   # Filter farm and grazing land to the coastal area.
-  # TODO: port pond_maps layers/farmland.py (and the study_area_box and
-  # coastal_watersheds layers it needs) to R; until then, pond_maps builds
-  # this file from fmmp_file (make build), and R reruns when it changes.
   tar_target(
     farmland_file,
-    "data/derived/farmland.gpkg",
+    build_coastal_farmland(
+      "data/derived/coastal_farmland.gpkg",
+      fmmp_file,
+      coastal_file
+    ),
     format = "file"
   ),
 
