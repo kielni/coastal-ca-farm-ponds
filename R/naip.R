@@ -161,24 +161,3 @@ build_naip_vrt <- function(out, images) {
   logger::log_info("Built {out} over {length(images)} tiles")
   invisible(out)
 }
-
-#' Calculate mean NDWI and mean NIR over the NAIP cells inside each polygon
-#'
-#' Use cells whose centers lie inside the polygon. Compute NDWI
-#' (green - NIR) / (green + NIR) per cell, then average.
-#'
-#' @param polygons `sf` polygons in the raster's CRS (EPSG:26910).
-#' @param naip `SpatRaster` with NAIP bands red, green, blue, NIR.
-#' @return Data frame with `mean_ndwi` and `mean_nir`, one row per polygon,
-#'   in the order of `polygons`.
-calculate_ndwi_nir <- function(polygons, naip) {
-  # Columns: ID (the polygon's row number), then red, green, blue, NIR.
-  values <- terra::extract(naip, terra::vect(polygons))
-  green <- values[[3]]
-  nir <- values[[5]]
-  ndwi <- (green - nir) / (green + nir)
-  data.frame(
-    mean_ndwi = as.numeric(tapply(ndwi, values$ID, mean, na.rm = TRUE)),
-    mean_nir = as.numeric(tapply(nir, values$ID, mean, na.rm = TRUE))
-  )
-}

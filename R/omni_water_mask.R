@@ -104,3 +104,20 @@ build_farm_owm <- function(out, masks, farmland_file) {
   logger::log_info("{nrow(farm_water)} on farm and grazing land")
   write_gpkg(farm_water, out)
 }
+
+#' Keep OmniWaterMask farm water areas of a minimum size
+#'
+#' @param out Path for the output GeoPackage.
+#' @param farm_owm_file Path to the farm water GeoPackage from
+#'   [build_farm_owm()], with `area_m2`.
+#' @param min_area Smallest area to keep, in square meters (m²).
+#' @return `out`. Writes the kept polygons in EPSG:26910.
+filter_farm_owm <- function(out, farm_owm_file, min_area) {
+  water <- sf::st_read(farm_owm_file, quiet = TRUE)
+  kept <- dplyr::filter(water, area_m2 >= min_area)
+  logger::log_info(
+    "Kept {nrow(kept)} of {nrow(water)} OmniWaterMask farm water areas of ",
+    "{min_area} m² or more"
+  )
+  write_gpkg(kept, out)
+}

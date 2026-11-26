@@ -143,9 +143,9 @@ build_coastal_zone <- function(out, config, watersheds_file, counties_file) {
   box <- sf::st_bbox(
     c(
       xmin = county_extent[["xmin"]] - 1000,
-      ymin = cities[2, "Y"] - 3000,
+      ymin = cities[[2, "Y"]] - 3000,
       xmax = county_extent[["xmax"]] + 1000,
-      ymax = cities[1, "Y"] + 1000
+      ymax = cities[[1, "Y"]] + 1000
     ),
     crs = 26910
   ) |>

@@ -27,10 +27,6 @@ __all__ = [
     "NWI_LAKE",
     "NWI_POND",
     "NWI_RIVERINE",
-    "OPEN_FRAC_25",
-    "OPEN_FRAC_50",
-    "OPEN_FRAC_75",
-    "OPEN_FRAC_100",
     "OVERTURE_LAKE",
     "OVERTURE_POND",
     "OVERTURE_RESERVOIR",
@@ -40,6 +36,10 @@ __all__ = [
     "POND_ID_LABEL",
     "POND_NWI_ONLY",
     "POND_OWM_ONLY",
+    "SHARE_AFTER_OPENING_25",
+    "SHARE_AFTER_OPENING_50",
+    "SHARE_AFTER_OPENING_75",
+    "SHARE_AFTER_OPENING_100",
     "SPECK_100",
     "SPECK_300",
     "SPECK_500",
@@ -104,12 +104,12 @@ SPECK_300 = Color.from_hex("#ff7f00")  # 100-300 m²
 SPECK_500 = Color.from_hex("#ffff33")  # 300-500 m²
 SPECK_1000 = Color.from_hex("#ff00ff")  # 500-1000 m²
 SPECK_LARGEST = Color.from_hex("#00ffff")  # 1000 m² or more
-# OWM-300 areas by open_frac, the share left after opening (owm_300_shapes):
+# OWM-300 areas by share_after_opening, the share left after opening (owm_300_shapes):
 # the same bright hues as the specks, cyan for the most pond-like.
-OPEN_FRAC_25 = WHITE  # under 0.25
-OPEN_FRAC_50 = Color.from_hex("#ff7f00")  # 0.25-0.5
-OPEN_FRAC_75 = Color.from_hex("#ffff33")  # 0.5-0.75
-OPEN_FRAC_100 = Color.from_hex("#00ffff")  # 0.75 or more
+SHARE_AFTER_OPENING_25 = WHITE  # under 0.25
+SHARE_AFTER_OPENING_50 = Color.from_hex("#ff7f00")  # 0.25-0.5
+SHARE_AFTER_OPENING_75 = Color.from_hex("#ffff33")  # 0.5-0.75
+SHARE_AFTER_OPENING_100 = Color.from_hex("#00ffff")  # 0.75 or more
 # Pond bounding boxes over NAIP imagery (layers/pond_boxes.py): bright cyan
 # (NWI) and yellow (OmniWaterMask), far apart in hue and both visible on true
 # color and color infrared; magenta and orange read too alike there.

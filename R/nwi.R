@@ -94,7 +94,8 @@ download_nwi_projects <- function(out, bbox) {
 #' Keeps the most recent year.
 #'
 #' @param out Path for the output CSV.
-#' @param ponds_file Path to pond_outlines.gpkg (`pond_outlines()`).
+#' @param ponds_file Path to pond_candidates_filtered.gpkg
+#'   ([filter_pond_candidates()]).
 #' @param wetlands_file Path to farm_wetlands.gpkg: NWI ponds and lakes on
 #'   farm and grazing land.
 #' @param projects_file Path to the NWI project areas (`download_nwi_projects()`).
@@ -218,7 +219,8 @@ write_nwi_metadata <- function(out, ponds_file, wetlands_file, projects_file) {
 #'   [build_coastal_zone()].
 #' @param farmland_file Path to the coastal farmland GeoPackage from
 #'   [build_coastal_farmland()].
-#' @return `out`. Writes NWI polygons with their attributes, in EPSG:26910.
+#' @return `out`. Writes NWI polygons with their attributes, `pond_id` and
+#'   `area_m2`, in EPSG:26910.
 build_farm_wetlands <- function(
   out,
   wetlands_file,
@@ -234,12 +236,36 @@ build_farm_wetlands <- function(
     dplyr::filter(land_use != "water")
   points <- sf::st_point_on_surface(sf::st_geometry(ponds))
   on_farm <- lengths(sf::st_within(points, farm)) > 0
-  farm_ponds <- ponds[on_farm, ] |>
-    dplyr::mutate(pond_id = make_pond_id(points[on_farm]), .before = 1) |>
+  farm_ponds <- ponds[on_farm, ]
+  farm_ponds <- farm_ponds |>
+    dplyr::mutate(
+      pond_id = make_pond_id(points[on_farm]),
+      # NWI ACRES and Shape_Area describe the unclipped polygon, and
+      # Shape_Area is in the map service's units; measure the clipped one.
+      area_m2 = round(as.numeric(sf::st_area(farm_ponds)), 2),
+      .before = 1
+    ) |>
     sf::st_cast("MULTIPOLYGON")
   logger::log_info(
     "Kept {nrow(farm_ponds)} of {nrow(ponds)} NWI ponds and lakes on farm ",
     "and grazing land"
   )
   write_gpkg(farm_ponds, out)
+}
+
+#' Keep NWI farm ponds and lakes of a minimum size
+#'
+#' @param out Path for the output GeoPackage.
+#' @param farm_wetlands_file Path to the farm wetlands GeoPackage from
+#'   [build_farm_wetlands()], with `area_m2`.
+#' @param min_area Smallest area to keep, in square meters (m²).
+#' @return `out`. Writes the kept polygons in EPSG:26910.
+filter_farm_wetlands <- function(out, farm_wetlands_file, min_area) {
+  ponds <- sf::st_read(farm_wetlands_file, quiet = TRUE)
+  kept <- dplyr::filter(ponds, area_m2 >= min_area)
+  logger::log_info(
+    "Kept {nrow(kept)} of {nrow(ponds)} NWI farm ponds and lakes of ",
+    "{min_area} m² or more"
+  )
+  write_gpkg(kept, out)
 }

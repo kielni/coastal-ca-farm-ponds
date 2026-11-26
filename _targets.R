@@ -11,6 +11,18 @@ tar_source()
 # Minimum pond area, in square meters (m²)
 min_area <- 300
 
+# Opening radius for share_after_opening, in meters: an opening removes
+# every part narrower than twice the radius, so 5 m drops strips under 10 m
+# wide and keeps any compact shape of min_area or more.
+opening_radius <- 5
+
+# Pond rule thresholds
+max_elongation <- 4
+# not used for filtering, since it eliminates many NWI-mapped ponds
+min_ndwi <- -1
+# compactness measure
+min_share_after_opening <- 0.6
+
 list(
   # Study area
   tar_target(study_area_file, "config/study_area.yml", format = "file"),
@@ -98,14 +110,13 @@ list(
     download_nwi_projects("data/raw/nwi_projects.gpkg", study_bbox),
     format = "file"
   ),
-  # Pond catalog, step 2: NWI code, its meaning, image year
   tar_target(
-    nwi_metadata,
-    write_nwi_metadata(
-      "data/derived/nwi_metadata.csv",
-      pond_outlines_file,
-      farm_wetlands_file,
-      nwi_projects_file
+    farm_wetlands_file,
+    build_farm_wetlands(
+      "data/derived/farm_wetlands.gpkg",
+      wetlands_file,
+      coastal_file,
+      farmland_file
     ),
     format = "file"
   ),
@@ -116,199 +127,113 @@ list(
   # using the GPU (MPS).
   tar_target(owm_runner, "tools/owm.py", format = "file"),
   tar_target(
-    water_mask_files,
+    owm_files,
     build_water_masks(owm_runner, "data/derived/water_mask", naip_image_files),
     format = "file"
   ),
   tar_target(
-    water_mask_vrt_file,
+    owm_vrt_file,
     build_water_mask_vrt(
       "data/derived/water_mask/water_mask_2022.vrt",
-      water_mask_files
+      owm_files
     ),
     format = "file"
   ),
-
-  # !!! start here
-  # Water on farm and grazing land from NWI and OmniWaterMask.
-  # TODO: port pond_maps layers farm_wetlands.py, farm_overture_water.py and
-  # farm_owm_water.py to R; until then, pond_maps builds these files (make
-  # build), and R reruns when they change.
   tar_target(
-    farm_wetlands_file,
-    "data/derived/farm_wetlands.gpkg",
-    format = "file"
-  ),
-  tar_target(
-    farm_overture_water_file,
-    "data/derived/farm_overture_water.gpkg",
-    format = "file"
-  ),
-  tar_target(
-    farm_owm_water_file,
-    "data/derived/farm_owm_water.gpkg",
-    format = "file"
-  ),
-  tar_target(
-    farm_owm_water_polygons_file,
-    "data/derived/farm_owm_water_polygons.gpkg",
+    farm_owm_file,
+    build_farm_owm("data/derived/farm_owm.gpkg", owm_files, farmland_file),
     format = "file"
   ),
 
-  # Shape measures (elongation, open_frac) for OmniWaterMask areas of
-  # min_area or more, for telling ponds from creeks and ditches.
-  # TODO: port maps from Python (layer owm_300_shapes).
+  # Reduce noise
+  # Filter to plausible size for aquaculture, based on literature review
   tar_target(
-    owm_small,
-    owm_small_shapes(farm_owm_water_polygons_file, min_area)
-  ),
-  tar_target(
-    owm_small_file,
-    write_gpkg(owm_small, "data/derived/owm_300_shapes.gpkg"),
-    format = "file"
-  ),
-
-  # Water body sizes per source, and features each source has that the
-  # others don't.
-  tar_target(
-    areas,
-    water_areas(
+    farm_wetlands_min_area_file,
+    filter_farm_wetlands(
+      "data/derived/farm_wetlands_300.gpkg",
       farm_wetlands_file,
-      farm_overture_water_file,
-      farm_owm_water_file
-    )
-  ),
-  tar_target(sizes, size_summary(areas, min_area)),
-  tar_target(
-    source_layers,
-    read_source_layers(
-      farm_wetlands_file,
-      farm_overture_water_file,
-      farm_owm_water_polygons_file,
       min_area
-    )
+    ),
+    format = "file"
   ),
-  tar_target(overlap, source_overlap(source_layers)),
+  tar_target(
+    farm_owm_min_area_file,
+    filter_farm_owm("data/derived/farm_owm_300.gpkg", farm_owm_file, min_area),
+    format = "file"
+  ),
 
-  # Visual review of features only one source maps: 10 per source, from
-  # min_area to 1000 m², each with NAIP detail and context images (RGB and
-  # false color), mean NDWI and NIR, and a page, in
-  # data/derived/review/<source>_<id>/.
+  # Metrics per source: elongation, share after opening, mean NDWI, and mean NIR.
   tar_target(
-    review_features,
-    pick_unique_features(source_layers, min_area, max_area = 1000, n = 10)
-  ),
-  tar_target(
-    review_files,
-    write_feature_reviews(
-      review_features,
+    nwi_metrics_file,
+    write_metrics(
+      "data/derived/nwi_metrics.csv",
+      farm_wetlands_min_area_file,
       naip_vrt_file,
-      "data/derived/review"
+      opening_radius
+    ),
+    format = "file"
+  ),
+  tar_target(
+    owm_metrics_file,
+    write_metrics(
+      "data/derived/owm_metrics.csv",
+      farm_owm_min_area_file,
+      naip_vrt_file,
+      opening_radius
     ),
     format = "file"
   ),
 
-  # Metric-based classification of OWM-300 areas, with NWI ponds as an
-  # independent reference (TODO.md "classification plan").
+  # NWI and OWM ponds merged into pond candidates, with source and metrics
   tar_target(
-    owm_metric_table,
-    owm_metrics(owm_small, source_layers, naip_vrt_file, min_area)
-  ),
-  # Candidate thresholds, from docs/metric_ecdf.png and
-  # docs/threshold_sweep.png (TODO.md "classification results"):
-  #   - open_frac >= 0.1: sits in the flat stretch from 0.05 to 0.25 and
-  #     keeps 95 of 96 NWI-confirmed areas; near 0, no part of the area is
-  #     wider than 10 m, which a 300 m² pond can't be.
-  #   - elongation <= 4: NWI-confirmed share flat from 4 to 6 (95 of 96).
-  #   - mean_ndwi >= 0: the published water threshold (McFeeters 1996), in
-  #     the table for comparison but not in the rule: it drops 11
-  #     NWI-confirmed areas.
-  tar_target(
-    thresholds,
-    data.frame(
-      metric = c("open_frac", "elongation", "mean_ndwi"),
-      threshold = c(0.1, 4, 0),
-      in_rule = c(TRUE, TRUE, FALSE),
-      # Shown after the threshold's counts on its chart.
-      note = c("", "", "published limit, not in rule")
-    )
-  ),
-  # One dot strip per metric (TODO.md "Visualizations", item 1).
-  tar_target(
-    metric_strip_files,
-    purrr::map_chr(metric_rules$metric, \(metric) {
-      save_plot(
-        plot_metric_strip(owm_metric_table, thresholds, metric),
-        sprintf("docs/metric_strip_%s.png", metric),
-        width = 7,
-        height = 3.2
-      )
-    }),
-    format = "file"
-  ),
-  # Pond area by source (TODO.md "Visualizations", item 3).
-  tar_target(
-    area_agreement_file,
-    save_plot(
-      plot_area_agreement(
-        source_layers,
-        owm_metric_table,
-        thresholds,
-        min_area
-      ),
-      "docs/area_agreement.png",
-      width = 7,
-      height = 3.8
+    merged_pond_candidates,
+    build_pond_candidates(
+      "data/derived/pond_candidates_all.gpkg",
+      farm_wetlands_min_area_file,
+      farm_owm_min_area_file,
+      nwi_metrics_file,
+      owm_metrics_file
     ),
     format = "file"
   ),
+
+  # Chart metrics by source, and pond candidate area by source
   tar_target(
-    threshold_table_file,
-    write_csv(
-      threshold_counts(owm_metric_table, thresholds),
-      "docs/threshold_counts.csv"
-    ),
-    format = "file"
-  ),
-  tar_target(
-    metric_scatter_file,
-    save_plot(
-      plot_metric_scatter(
-        owm_metric_table,
-        thresholds,
-        "open_frac",
-        "elongation"
-      ),
-      "docs/metric_scatter.png",
-      width = 6,
-      height = 4.5
+    metric_chart_files,
+    write_charts(
+      nwi_metrics_file,
+      owm_metrics_file,
+      merged_pond_candidates,
+      max_elongation,
+      min_ndwi,
+      min_share_after_opening,
+      opening_radius
     ),
     format = "file"
   ),
 
   tar_target(
-    owm_small_scatter_file,
-    save_plot(
-      plot_shapes_scatter(owm_small, min_area),
-      "docs/owm_300_shapes_scatter.png",
-      width = 6,
-      height = 4.5
+    filtered_ponds_file,
+    filter_pond_candidates(
+      "data/derived/pond_metrics.gpkg",
+      merged_pond_candidates,
+      max_elongation = max_elongation,
+      min_ndwi = min_ndwi,
+      min_share_after_opening = min_share_after_opening
     ),
     format = "file"
   ),
+
+  # TODO: !!!
+  # Pond catalog, step 2: NWI code, its meaning, image year
   tar_target(
-    size_histograms_file,
-    save_plot(
-      plot_size_histograms(areas, sizes, min_area),
-      "docs/water_size_histograms.png",
-      width = 7,
-      height = 8
+    nwi_metadata,
+    write_nwi_metadata(
+      "data/derived/nwi_metadata.csv",
+      pond_candidates_file,
+      farm_wetlands_file,
+      nwi_projects_file
     ),
-    format = "file"
-  ),
-  tar_target(
-    overlap_file,
-    write_csv(overlap, "docs/water_source_overlap.csv"),
     format = "file"
   )
 )
