@@ -28,7 +28,7 @@ list(
     format = "file"
   ),
 
-  # Farmland Mapping and Monitoring Program, Important Farmland,
+  # Farmland Mapping and Monitoring Program, Important Farmland dataset,
   # for farm & grazing areas
   tar_target(
     fmmp_file,
@@ -46,7 +46,7 @@ list(
     format = "file"
   ),
 
-  # NAIP 2022 imagery for farm and grazing land areas.
+  # NAIP 2022 imagery dataset, for farm and grazing land areas.
   # This download costs money: it downloads from a requester-pays AWS bucket.
   # It requires AWS credentials that the paws package can use.
   # It downloads 45 tiles, about 19.9 GB and $1.80; it takes about 35
@@ -68,16 +68,10 @@ list(
     format = "file"
   ),
 
-  # Mapped ponds: National Wetlands Inventory
+  # National Wetlands Inventory dataset, for mapped ponds
   tar_target(
     wetlands_file,
     wetlands("data/raw/wetlands.gpkg", study_bbox),
-    format = "file"
-  ),
-  # Mapped ponds: Overture / OpenStreetMap
-  tar_target(
-    overture_water_file,
-    overture_water("data/raw/overture_water.gpkg", study_bbox),
     format = "file"
   ),
 

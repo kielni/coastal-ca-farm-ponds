@@ -8,7 +8,14 @@ from .layers.farm_owm_water import farm_owm_water
 from .layers.farm_pond_sources import farm_pond_sources
 from .layers.farmland import farmland
 from .layers.farmland_buffer import farmland_buffer
-from .layers.overture_water import overture_water
+from .layers.naip_years import (
+    naip_2016_cir,
+    naip_2016_true_color,
+    naip_2018_cir,
+    naip_2018_true_color,
+    naip_2020_cir,
+    naip_2020_true_color,
+)
 from .layers.owm_300_shapes import owm_300_shapes
 from .layers.owm_specks import (
     farmland_outline,
@@ -19,6 +26,8 @@ from .layers.owm_specks import (
     owm_specks,
     owm_specks_300,
 )
+from .layers.pond_boxes import nwi_pond_boxes, owm_300_boxes, pond_id_labels
+from .layers.sentinel_2026 import sentinel_2026_true_color
 from .layers.study_area_box import study_area_box
 from .layers.study_area_limits import study_area_limits
 from .layers.watersheds import watersheds
@@ -52,14 +61,19 @@ map_wetlands = Map(
     # Wetlands in full color on top; muted farmland and the coastal zone
     # (coastline and eastern ridge limit) plus north/south limits as context.
     layers=[
-        farm_owm_water,
         farm_pond_sources,
-        farm_overture_water,
-        overture_water,
         study_area_limits,
         coastal_watersheds,
-        # Hidden; listed so alidade-build builds it for the NAIP download.
+        # Hidden; listed so alidade-build builds them: farmland_buffer for
+        # the NAIP download, farm_overture_water for the R pipeline,
+        # farm_owm_water (already drawn in farm_pond_sources) for both, and
+        # the pond boxes and ids for map_naip_2018_2022.
         farmland_buffer,
+        farm_overture_water,
+        farm_owm_water.model_copy(update={"visible": False}),
+        nwi_pond_boxes.model_copy(update={"visible": False}),
+        owm_300_boxes.model_copy(update={"visible": False}),
+        pond_id_labels.model_copy(update={"visible": False}),
     ],
 )
 
@@ -139,6 +153,35 @@ map_owm_300_shapes = map_specks.model_copy(
         "title": "OWM-300 by Share Left After 5 m Opening",
         "layers": [owm_300_shapes, naip_false_color, naip_true_color],
     }
+)
+
+# Pond candidates on tile ca_m_3712246_ne in NAIP 2022 (May), 2020 (May),
+# 2018 (August) and 2016 (June), to tell ponds, which stay put, from tree
+# shadows, which move with the sun (TODO.md "plan to compare 2018 and 2022 NAIP"). Review in QGIS
+# (pond_maps/output/project.qgs): toggle the imagery layers to compare years.
+map_naip_2018_2022 = Map(
+    id="map_naip_2018_2022",
+    title="Pond Candidates in NAIP 2016 to 2022",
+    crs=CRS,
+    # Footprint of the 2018 tile (STAC item
+    # ca_m_3712246_ne_10_060_20180804_20190210), about 50 m inside the 2022
+    # tile on each side.
+    extent=Extent(xmin=560718, ymin=4129608, xmax=566610, ymax=4136892, crs=CRS),
+    # Only 2022 true color shows at first.
+    layers=[
+        pond_id_labels,
+        nwi_pond_boxes,
+        owm_300_boxes,
+        sentinel_2026_true_color.model_copy(update={"visible": False}),
+        naip_2020_true_color.model_copy(update={"visible": False}),
+        naip_2020_cir.model_copy(update={"visible": False}),
+        naip_2018_true_color.model_copy(update={"visible": False}),
+        naip_2018_cir.model_copy(update={"visible": False}),
+        naip_2016_true_color.model_copy(update={"visible": False}),
+        naip_2016_cir.model_copy(update={"visible": False}),
+        naip_true_color,
+        naip_cir.model_copy(update={"visible": False}),
+    ],
 )
 
 speck_maps = [
