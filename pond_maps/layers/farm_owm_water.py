@@ -1,7 +1,7 @@
 """
 OmniWaterMask water areas on FMMP farm and grazing land, drawn as points.
 
-Turns the OmniWaterMask water masks (R/water_mask.R, one mask
+Turns the OmniWaterMask water masks (R/omni_water_mask.R, one mask
 per NAIP tile, 1 = water, 0.6 m) into contiguous water areas: each group of
 water pixels that touch along an edge becomes one polygon. Keeps every area,
 down to single pixels (0.36 m²), with its area (`area_m2`), because the

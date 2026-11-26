@@ -1,18 +1,13 @@
 """
 Run OmniWaterMask on NAIP tiles and write one water mask per tile.
 
-A thin runner with no analysis logic, called from the R targets pipeline
-(`water_masks()` in R/water_mask.R, target `water_mask_files` in _targets.R);
-the pipeline downloads the tiles before it (R/naip.R) and builds the mask
-mosaic after it. OmniWaterMask is a Python library, so this step can't run
-in R.
-
 Usage:
-    uv run python tools/water_mask.py <output dir> <tile.tif> [<tile.tif> ...]
+    uv run python tools/owm.py <output dir> <tile.tif> [<tile.tif> ...]
 
 Each mask is a single-band Byte GeoTIFF on its tile's grid (0 = non-water,
-1 = water), named `<tile stem>_OmniWaterMask_<version>.tif`. Skips tiles
-whose mask already exists, so a rerun continues after a failure.
+1 = water), named `<tile stem>_OmniWaterMask_<version>.tif`.
+Skip tiles whose mask already exists, so a rerun continues after a failure.
+
 OmniWaterMask downloads Overture vectors for each tile at run time and
 caches them in data/cache/omniwatermask/.
 https://github.com/DPIRD-DMA/OmniWaterMask
@@ -20,6 +15,7 @@ https://github.com/DPIRD-DMA/OmniWaterMask
 
 import argparse
 import logging
+import sys
 from pathlib import Path
 
 from omniwatermask import make_water_mask
@@ -38,6 +34,7 @@ def main() -> None:
         level=logging.INFO, format="%(levelname)s [%(asctime)s] %(message)s"
     )
     log.info(f"Writing water masks for {len(args.tiles)} tiles to {args.output_dir}")
+    # returns a path for every tile that has a mask
     masks = make_water_mask(
         scene_paths=args.tiles,
         # NAIP bands are red, green, blue, NIR.
@@ -46,9 +43,12 @@ def main() -> None:
         overwrite=False,
         cache_dir=Path("data/cache/omniwatermask"),
     )
-    # make_water_mask() logs and skips a tile whose vector data fails to
-    # download, so a short list means some tiles have no mask.
-    log.info(f"Wrote {len(masks)} of {len(args.tiles)} water masks")
+    # exit if any masks are missing
+    done = {Path(mask).name.split("_OmniWaterMask_")[0] for mask in masks}
+    missing = [tile.name for tile in args.tiles if tile.stem not in done]
+    if missing:
+        sys.exit(f"No water mask for {len(missing)} tiles: {', '.join(missing)}")
+    log.info(f"{len(masks)} water masks in {args.output_dir}")
 
 
 if __name__ == "__main__":

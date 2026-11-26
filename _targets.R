@@ -75,16 +75,14 @@ list(
     format = "file"
   ),
 
-  # OmniWaterMask water masks, from the Python runner, and their mosaic.
-  # Requires uv (https://docs.astral.sh/uv/); `uv run` builds the Python
-  # environment from pyproject.toml and uv.lock on first use.
-  # Runtime was about 40 minutes on an Apple M4 MacBook Air with 24GB of memory,
+  # Run OmniWaterMask with Python to create masks; skip if already exists.
+  # Requires uv (https://docs.astral.sh/uv/), to create Python environment.
+  # Runtime about 40 minutes on an Apple M4 MacBook Air with 24GB of memory,
   # using the GPU (MPS).
-  # Tiles with a mask are skipped.
-  tar_target(water_mask_runner, "tools/water_mask.py", format = "file"),
+  tar_target(owm_runner, "tools/owm.py", format = "file"),
   tar_target(
     water_mask_files,
-    water_masks(water_mask_runner, "data/derived/water_mask", naip_image_files),
+    water_masks(owm_runner, "data/derived/water_mask", naip_image_files),
     format = "file"
   ),
   tar_target(
