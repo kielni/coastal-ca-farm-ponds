@@ -202,19 +202,14 @@ list(
   # One dot strip per metric (TODO.md "Visualizations", item 1).
   tar_target(
     metric_strip_files,
-    vapply(
-      metric_rules$metric,
-      \(metric) {
-        save_plot(
-          plot_metric_strip(owm_metric_table, thresholds, metric),
-          sprintf("docs/metric_strip_%s.png", metric),
-          width = 7,
-          height = 3.2
-        )
-      },
-      character(1),
-      USE.NAMES = FALSE
-    ),
+    purrr::map_chr(metric_rules$metric, \(metric) {
+      save_plot(
+        plot_metric_strip(owm_metric_table, thresholds, metric),
+        sprintf("docs/metric_strip_%s.png", metric),
+        width = 7,
+        height = 3.2
+      )
+    }),
     format = "file"
   ),
   # Pond area by source (TODO.md "Visualizations", item 3).

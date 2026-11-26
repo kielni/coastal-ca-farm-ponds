@@ -5,49 +5,12 @@
 # representative-point rule. OmniWaterMask keeps every area,
 # down to single pixels (0.36 m²), so the plots don't assume a minimum.
 
-#' Sources in the order every table and chart shows them
+# Sources in the order every table and chart shows them
 water_sources <- c("NWI", "Overture", "OmniWaterMask")
 
-#' Reference size line for the histograms
-#'
-#' Drawn in neutral gray, since it's a reference, not a data series.
-#'
-#' @param min_area Minimum pond area, in square meters (m²); set in _targets.R.
-#' @return Data frame with `area_m2` and `short`, the line's label.
-reference_line <- function(min_area) {
-  data.frame(area_m2 = min_area, short = sprintf("%s m²", min_area))
-}
-
-#' Caption that explains the reference line
-#'
-#' @param min_area Minimum pond area, in square meters (m²).
-#' @return One string.
-reference_caption <- function(min_area) {
-  sprintf(
-    "Dashed line: %s m², a typical small-scale aquaculture pond.",
-    min_area
-  )
-}
-
-# Data colors come from the ColorBrewer Dark2 palette (scale_*_brewer), one
-# color per source in the same order in every chart:
-# https://colorbrewer2.org
-brewer_palette <- "Dark2"
-
-# Non-data colors.
-colors <- list(
-  muted = "#52514e", # frames, captions, labels and the reference line
-  surface = "#fcfcfb"
-)
-
-#' Log-scale area axis shared by all charts
+# Log-scale area axis shared by all charts
 area_breaks <- 10^(0:5)
-area_labels <- format(
-  area_breaks,
-  big.mark = ",",
-  scientific = FALSE,
-  trim = TRUE
-)
+area_labels <- scales::comma(area_breaks)
 
 #' Read the water areas of a polygon source, in m²
 #'
@@ -81,77 +44,317 @@ read_point_areas <- function(path, source) {
 #'   `area_m2`).
 #' @return Data frame with `source` and `area_m2`, all sources.
 water_areas <- function(nwi_file, overture_file, owm_file) {
-  rbind(
+  dplyr::bind_rows(
     read_polygon_areas(nwi_file, "NWI"),
     read_polygon_areas(overture_file, "Overture"),
     read_point_areas(owm_file, "OmniWaterMask")
   )
 }
 
-#' Count each source's features that overlap no feature of the others
+#' Read the water polygons of all three sources, with an id and area each
 #'
-#' Two features overlap when they intersect.
-#'
-#' @param layers Named list of geometries (`sfc`), one per source, in one
-#'   CRS.
-#' @return Data frame with one row per source: `source`, `features`, one
-#'   `not_in_<source>` column per source (NA for the source itself), and
-#'   `unique`, the features that overlap no other source.
-overlap_table <- function(layers) {
-  sources <- names(layers)
-  rows <- lapply(sources, \(a) {
-    # One column per source: TRUE where the feature overlaps that source.
-    hits <- do.call(
-      cbind,
-      lapply(sources, \(b) {
-        if (a == b) {
-          return(rep(NA, length(layers[[a]])))
-        }
-        lengths(sf::st_intersects(layers[[a]], layers[[b]])) > 0
-      })
-    )
-    not_in <- as.list(colSums(!hits))
-    names(not_in) <- paste0("not_in_", sources)
-    data.frame(
-      source = a,
-      features = length(layers[[a]]),
-      not_in,
-      unique = sum(rowSums(hits, na.rm = TRUE) == 0)
-    )
-  })
-  do.call(rbind, rows)
-}
-
-#' Which sources map features the others miss
-#'
-#' Limits OmniWaterMask to areas of `min_area` or more, as polygons.
+#' Limits OmniWaterMask to areas of `min_area` or more (OWM-300 at 300 m²).
+#' Each `id` finds the feature in its whole source file: NWI `OBJECTID`,
+#' Overture `id`, and the GeoPackage feature id (`fid`) for OmniWaterMask,
+#' which has no id column.
 #'
 #' @param nwi_file,overture_file Paths to the farm_wetlands and
 #'   farm_overture_water GeoPackages.
 #' @param owm_polygons_file Path to farm_owm_water_polygons.gpkg.
 #' @param min_area Minimum pond area, in square meters (m²).
-#' @return Data frame from `overlap_table()`.
-source_overlap <- function(
+#' @return Named list of `sf` polygons, one per source, in EPSG:26910, with
+#'   `id` (character) and `area_m2`.
+read_source_layers <- function(
   nwi_file,
   overture_file,
   owm_polygons_file,
   min_area
 ) {
-  owm <- sf::st_read(owm_polygons_file, quiet = TRUE)
-  layers <- lapply(
-    list(
-      NWI = sf::st_read(nwi_file, quiet = TRUE),
-      Overture = sf::st_read(overture_file, quiet = TRUE),
-      OmniWaterMask = owm[owm$area_m2 >= min_area, ]
+  nwi <- sf::st_transform(sf::st_read(nwi_file, quiet = TRUE), 26910)
+  overture <- sf::st_transform(sf::st_read(overture_file, quiet = TRUE), 26910)
+  owm <- sf::st_read(
+    owm_polygons_file,
+    fid_column_name = "fid",
+    quiet = TRUE
+  ) |>
+    dplyr::filter(area_m2 >= min_area) |>
+    sf::st_transform(26910)
+  layers <- list(
+    NWI = sf::st_sf(
+      id = as.character(nwi$OBJECTID),
+      area_m2 = as.numeric(sf::st_area(nwi)),
+      geometry = sf::st_geometry(nwi)
     ),
-    \(layer) sf::st_transform(sf::st_geometry(layer), 26910)
+    Overture = sf::st_sf(
+      id = overture$id,
+      area_m2 = as.numeric(sf::st_area(overture)),
+      geometry = sf::st_geometry(overture)
+    ),
+    OmniWaterMask = sf::st_sf(
+      id = as.character(owm$fid),
+      area_m2 = owm$area_m2,
+      geometry = sf::st_geometry(owm)
+    )
   )
+  logger::log_info(
+    "Read {names(layers)}: {purrr::map_int(layers, nrow)} features"
+  )
+  layers
+}
+
+#' Which features of one source overlap each other source
+#'
+#' Two features overlap when they intersect.
+#'
+#' @param layers Named list of `sf` polygons from `read_source_layers()`.
+#' @param source Name of the source whose features to test.
+#' @return Data frame of logicals, one row per feature of `source` and one
+#'   column per source: TRUE where the feature overlaps that source, NA in
+#'   the column for `source` itself.
+overlap_hits <- function(layers, source) {
+  layers |>
+    purrr::imap(\(other_layer, other) {
+      if (other == source) {
+        return(rep(NA, nrow(layers[[source]])))
+      }
+      lengths(sf::st_intersects(layers[[source]], other_layer)) > 0
+    }) |>
+    dplyr::as_tibble()
+}
+
+#' Count each source's features that overlap no feature of the others
+#'
+#' @param layers Named list of `sf` polygons from `read_source_layers()`.
+#' @return Data frame with one row per source: `source`, `features`, one
+#'   `not_in_<source>` column per source (NA for the source itself), and
+#'   `unique`, the features that overlap no other source.
+overlap_table <- function(layers) {
+  sources <- names(layers)
+  sources |>
+    purrr::map(\(a) {
+      hits <- overlap_hits(layers, a)
+      not_in <- as.list(colSums(!hits))
+      names(not_in) <- paste0("not_in_", sources)
+      data.frame(
+        source = a,
+        features = nrow(layers[[a]]),
+        not_in,
+        unique = sum(rowSums(hits, na.rm = TRUE) == 0)
+      )
+    }) |>
+    purrr::list_rbind()
+}
+
+#' Which sources map features the others miss
+#'
+#' @param layers Named list of `sf` polygons from `read_source_layers()`.
+#' @return Data frame from `overlap_table()`.
+source_overlap <- function(layers) {
   overlap <- overlap_table(layers)
   logger::log_info(
     "{overlap$source}: {overlap$features} features, {overlap$unique} ",
     "overlap no other source"
   )
   overlap
+}
+
+#' Pick features for visual review that only one source maps
+#'
+#' For each source, takes a random sample of the features that overlap no
+#' feature of the other sources and whose area lies in a size range.
+#' targets seeds each target from its name, so reruns pick the same sample.
+#'
+#' @param layers Named list of `sf` polygons from `read_source_layers()`.
+#' @param min_area,max_area Size range, in square meters (m²), inclusive.
+#' @param n Features to pick per source; fewer when fewer qualify.
+#' @return `sf` polygons in EPSG:26910 with `source`, `id` and `area_m2`.
+pick_unique_features <- function(layers, min_area, max_area, n) {
+  layers |>
+    purrr::imap(\(layer, source) {
+      unique <- rowSums(overlap_hits(layers, source), na.rm = TRUE) == 0
+      candidates <- layer |>
+        dplyr::filter(unique, dplyr::between(area_m2, min_area, max_area))
+      # slice_sample() takes all rows when fewer than n qualify.
+      picked <- dplyr::slice_sample(candidates, n = n)
+      logger::log_info(
+        "{source}: picked {nrow(picked)} of {nrow(candidates)} features that ",
+        "only {source} maps, {min_area}-{max_area} m²"
+      )
+      dplyr::mutate(picked, source = source, .before = 1)
+    }) |>
+    purrr::list_rbind()
+}
+
+#' Write one review image of a NAIP crop
+#'
+#' Draws the crop to fill a square PNG with no margins. Nearest-neighbor
+#' drawing (`smooth = FALSE`) keeps pixel edges sharp when upscaling.
+#'
+#' @param naip `SpatRaster` crop with NAIP bands red, green, blue, NIR.
+#' @param bands Band numbers drawn as red, green and blue.
+#' @param path Path for the PNG.
+#' @param size Width and height of the PNG, in pixels.
+#' @param outline Optional `sf` bbox drawn as a thin box.
+#' @return `path`.
+write_view_png <- function(naip, bands, path, size, outline = NULL) {
+  grDevices::png(path, width = size, height = size)
+  terra::plotRGB(
+    naip,
+    r = bands[[1]],
+    g = bands[[2]],
+    b = bands[[3]],
+    maxcell = Inf,
+    smooth = FALSE,
+    mar = 0,
+    axes = FALSE
+  )
+  if (!is.null(outline)) {
+    graphics::rect(
+      outline[["xmin"]],
+      outline[["ymin"]],
+      outline[["xmax"]],
+      outline[["ymax"]],
+      border = "yellow",
+      lwd = 1
+    )
+  }
+  grDevices::dev.off()
+  path
+}
+
+#' Write the review images, numbers and page for one feature
+#'
+#' Writes to `<dir>/<source>_<id>/`:
+#'   - detail_rgb.png, detail_false_color.png: a square centered on the
+#'     feature, sized so the feature fills about a third of it (25–40% is
+#'     the aim) but never smaller than its bounding box, upscaled to
+#'     1024 px, to show edge shape, texture and any rim of vegetation
+#'   - context_rgb.png, context_false_color.png: 512 × 512 NAIP pixels
+#'     (307 m) centered on the feature, with its bounding box outlined, to
+#'     show tree shadows, field boundaries, tracks and drainage lines
+#'   - numbers.csv: area, mean NDWI and mean NIR over the feature's pixels
+#'   - index.html: the numbers, then the four images at full size
+#'
+#' False color draws NIR, red and green as red, green and blue, so
+#' vegetation shows red and water dark. NDWI is McFeeters' (green - NIR) /
+#' (green + NIR); water is usually above 0.
+#'
+#' @param feature One row of `pick_unique_features()`.
+#' @param naip `SpatRaster` of the NAIP mosaic (EPSG:26910, 0.6 m).
+#' @param dir Parent directory for the feature's folder.
+#' @return Paths of the six files written.
+write_feature_review <- function(feature, naip, dir) {
+  out <- file.path(dir, paste0(tolower(feature$source), "_", feature$id))
+  dir.create(out, recursive = TRUE, showWarnings = FALSE)
+  bbox <- sf::st_bbox(feature)
+  x <- (bbox[["xmin"]] + bbox[["xmax"]]) / 2
+  y <- (bbox[["ymin"]] + bbox[["ymax"]]) / 2
+  detail_side <- max(
+    sqrt(3 * feature$area_m2),
+    bbox[["xmax"]] - bbox[["xmin"]],
+    bbox[["ymax"]] - bbox[["ymin"]]
+  )
+  # 512 NAIP pixels of 0.6 m.
+  context_side <- 512 * 0.6
+  detail <- terra::crop(
+    naip,
+    terra::ext(
+      x - detail_side / 2,
+      x + detail_side / 2,
+      y - detail_side / 2,
+      y + detail_side / 2
+    )
+  )
+  context <- terra::crop(
+    naip,
+    terra::ext(
+      x - context_side / 2,
+      x + context_side / 2,
+      y - context_side / 2,
+      y + context_side / 2
+    )
+  )
+  # NAIP band order: red, green, blue, NIR.
+  images <- c(
+    write_view_png(detail, 1:3, file.path(out, "detail_rgb.png"), 1024),
+    write_view_png(
+      detail,
+      c(4, 1, 2),
+      file.path(out, "detail_false_color.png"),
+      1024
+    ),
+    write_view_png(
+      context,
+      1:3,
+      file.path(out, "context_rgb.png"),
+      512,
+      outline = bbox
+    ),
+    write_view_png(
+      context,
+      c(4, 1, 2),
+      file.path(out, "context_false_color.png"),
+      512,
+      outline = bbox
+    )
+  )
+
+  means <- feature_means(feature, detail)
+  numbers <- data.frame(
+    source = feature$source,
+    id = feature$id,
+    area_m2 = round(feature$area_m2, 1),
+    mean_ndwi = round(means$mean_ndwi, 3),
+    mean_nir = round(means$mean_nir, 1)
+  )
+  csv <- file.path(out, "numbers.csv")
+  write.csv(numbers, csv, row.names = FALSE)
+
+  title <- paste(feature$source, feature$id)
+  html <- file.path(out, "index.html")
+  writeLines(
+    c(
+      "<!doctype html>",
+      "<meta charset=\"utf-8\">",
+      sprintf("<title>%s</title>", title),
+      "<style>body{font-family:sans-serif;margin:16px}",
+      "img{display:block;margin:12px 0;max-width:none}</style>",
+      sprintf("<h1>%s</h1>", title),
+      sprintf(
+        "<p>Area %s m² · mean NDWI %s · mean NIR %s</p>",
+        numbers$area_m2,
+        numbers$mean_ndwi,
+        numbers$mean_nir
+      ),
+      sprintf(
+        "<h2>%s</h2><img src=\"%s\" alt=\"%s\">",
+        c(
+          "Detail, RGB",
+          "Detail, false color (NIR, red, green)",
+          "Context, RGB",
+          "Context, false color (NIR, red, green)"
+        ),
+        basename(images),
+        basename(images)
+      )
+    ),
+    html
+  )
+  logger::log_info("Wrote review files for {title} to {out}")
+  c(images, csv, html)
+}
+
+#' Write review files for every picked feature
+#'
+#' @param features `sf` polygons from `pick_unique_features()`.
+#' @param naip_vrt Path to the NAIP VRT mosaic.
+#' @param dir Parent directory for the feature folders.
+#' @return Paths of all files written.
+write_feature_reviews <- function(features, naip_vrt, dir) {
+  naip <- terra::rast(naip_vrt)
+  seq_len(nrow(features)) |>
+    purrr::map(\(i) write_feature_review(features[i, ], naip, dir)) |>
+    purrr::list_c()
 }
 
 #' Summarize each source's sizes
@@ -161,21 +364,18 @@ source_overlap <- function(
 #' @return Data frame with one row per source, in `water_sources` order: n,
 #'   median, range, and shares under `min_area` and 0.25 acre.
 size_summary <- function(areas, min_area) {
-  summary <- do.call(
-    rbind,
-    lapply(split(areas, areas$source), \(s) {
-      data.frame(
-        source = s$source[[1]],
-        n = nrow(s),
-        median_m2 = median(s$area_m2),
-        min_m2 = min(s$area_m2),
-        max_m2 = max(s$area_m2),
-        pct_under_reference = 100 * mean(s$area_m2 < min_area),
-        pct_under_quarter_acre = 100 * mean(s$area_m2 < 1011.7)
-      )
-    })
-  )
-  summary <- summary[match(water_sources, summary$source), ]
+  summary <- areas |>
+    dplyr::group_by(source) |>
+    dplyr::summarise(
+      n = dplyr::n(),
+      median_m2 = median(area_m2),
+      min_m2 = min(area_m2),
+      max_m2 = max(area_m2),
+      pct_under_reference = 100 * mean(area_m2 < min_area),
+      # 0.25 acre is 1011.7 m².
+      pct_under_quarter_acre = 100 * mean(area_m2 < 1011.7)
+    ) |>
+    dplyr::arrange(match(source, water_sources))
   # One log line per source (the template is vectorized over rows).
   logger::log_info(
     "{summary$source}: n = {summary$n}, median {round(summary$median_m2, 1)} m², ",
@@ -196,7 +396,7 @@ source_titles <- function(summary) {
   titles <- sprintf(
     "%s (n = %s)",
     water_sources,
-    format(summary$n, big.mark = ",", trim = TRUE)
+    scales::comma(summary$n)
   )
   names(titles) <- water_sources
   titles
@@ -208,28 +408,13 @@ source_titles <- function(summary) {
 #' @param breaks Bin edges in m², shared by all sources.
 #' @return Data frame with one row per source and bin.
 binned_counts <- function(areas, breaks) {
-  areas$bin <- cut(areas$area_m2, breaks, right = FALSE)
-  rows <- lapply(split(areas, areas$source), \(s) {
-    data.frame(
-      source = s$source[[1]],
-      xmin = head(breaks, -1),
-      xmax = tail(breaks, -1),
-      count = as.numeric(table(s$bin))
-    )
-  })
-  do.call(rbind, rows)
-}
-
-#' Theme shared by all charts
-chart_theme <- function() {
-  ggplot2::theme_minimal(base_size = 10) +
-    ggplot2::theme(
-      plot.background = ggplot2::element_rect(
-        fill = colors$surface,
-        color = NA
-      ),
-      panel.grid.minor = ggplot2::element_blank(),
-      plot.caption = ggplot2::element_text(hjust = 0, color = colors$muted)
+  areas |>
+    dplyr::mutate(bin = cut(area_m2, breaks, right = FALSE)) |>
+    # .drop = FALSE keeps empty bins, as zero counts.
+    dplyr::count(source, bin, name = "count", .drop = FALSE) |>
+    dplyr::mutate(
+      xmin = head(breaks, -1)[bin],
+      xmax = tail(breaks, -1)[bin]
     )
 }
 
@@ -244,25 +429,33 @@ chart_theme <- function() {
 #' @return A ggplot.
 plot_size_histograms <- function(areas, summary, min_area) {
   titles <- source_titles(summary)
-  areas$source <- factor(areas$source, water_sources, titles)
-  reference <- reference_line(min_area)
+  areas <- dplyr::mutate(areas, source = titles[source])
+  # Reference size line at min_area, drawn in neutral gray, since it's a
+  # reference, not a data series; `short` is its label.
+  reference <- data.frame(
+    area_m2 = min_area,
+    short = sprintf("%s m²", min_area)
+  )
 
   # 5 bins per factor of ten from 0.25 m², just below one pixel (0.36 m²).
   # Areas are whole pixels, so one bin near 0.5 m² stays empty.
-  owm <- areas$area_m2[areas$source == titles[["OmniWaterMask"]]]
-  kept <- owm[owm >= min_area]
+  kept <- dplyr::filter(
+    areas,
+    source == titles[["OmniWaterMask"]],
+    area_m2 >= min_area
+  )
   filtered_title <- sprintf(
     "OmniWaterMask ≥ %s m² (n = %s)",
     min_area,
-    format(length(kept), big.mark = ",", trim = TRUE)
+    scales::comma(nrow(kept))
   )
   hist_titles <- c(titles, filtered_title)
-  hist_areas <- rbind(
-    data.frame(source = as.character(areas$source), area_m2 = areas$area_m2),
-    data.frame(source = filtered_title, area_m2 = kept)
+  hist_areas <- dplyr::bind_rows(
+    areas,
+    dplyr::mutate(kept, source = filtered_title)
   )
-  bins <- binned_counts(hist_areas, 10^seq(-0.6, 5, by = 0.2))
-  bins$source <- factor(bins$source, hist_titles)
+  bins <- binned_counts(hist_areas, 10^seq(-0.6, 5, by = 0.2)) |>
+    dplyr::mutate(source = factor(source, hist_titles))
 
   ggplot2::ggplot(bins) +
     ggplot2::geom_rect(
@@ -285,7 +478,10 @@ plot_size_histograms <- function(areas, summary, min_area) {
     ) +
     # Direct label on the top panel only.
     ggplot2::geom_text(
-      data = transform(reference, source = factor(titles[[1]], hist_titles)),
+      data = dplyr::mutate(
+        reference,
+        source = factor(titles[[1]], hist_titles)
+      ),
       ggplot2::aes(x = .data$area_m2, y = Inf, label = .data$short),
       angle = 90,
       hjust = 1.1,
@@ -297,9 +493,7 @@ plot_size_histograms <- function(areas, summary, min_area) {
     # Each panel has its own y scale: OmniWaterMask bins hold thousands of
     # features, NWI and Overture bins at most a few dozen.
     ggplot2::facet_wrap(~source, ncol = 1, scales = "free_y") +
-    ggplot2::scale_y_continuous(
-      labels = \(x) format(x, big.mark = ",", scientific = FALSE, trim = TRUE)
-    ) +
+    ggplot2::scale_y_continuous(labels = scales::label_comma()) +
     # Panel titles name each source, so no legend.
     ggplot2::scale_fill_brewer(palette = brewer_palette, guide = "none") +
     ggplot2::scale_x_log10(breaks = area_breaks, labels = area_labels) +
@@ -307,7 +501,10 @@ plot_size_histograms <- function(areas, summary, min_area) {
       x = "Water body area (m², log scale)",
       y = "Number of features",
       caption = paste(
-        reference_caption(min_area),
+        sprintf(
+          "Dashed line: %s m², a typical small-scale aquaculture pond.",
+          min_area
+        ),
         sprintf(
           "Bottom panel: OmniWaterMask after dropping areas under %s m².",
           min_area
@@ -325,4 +522,87 @@ plot_size_histograms <- function(areas, summary, min_area) {
       ),
       panel.spacing = ggplot2::unit(0.8, "lines")
     )
+}
+
+#' Dot strip of pond area: both sources, OWM only and NWI only
+#'
+#' Every pond of `min_area` or more is a dot on a log area axis, jittered
+#' vertically within its row (with a fixed seed, so reruns draw the same
+#' picture). "Both" and "OWM only" use the OWM area, so those two rows
+#' compare like with like; "NWI only" uses the NWI area, and drops NWI
+#' ponds under `min_area` so every row starts at the same size. Hollow dots
+#' are OWM areas the shape rule drops, so the size argument stays apart from
+#' the shape argument. The chart holds a title but no caption, so the writeup
+#' supplies the caption.
+#'
+#' Text for the writeup:
+#'   - Caption: OmniWaterMask (OWM) water areas and NWI ponds and lakes of
+#'     300 m² or more on farm and grazing land. Both: an OWM area that
+#'     intersects an NWI pond, at its OWM area. Hollow dots: OWM areas the
+#'     shape rule (open_frac ≥ 0.1 and elongation ≤ 4) drops.
+#'
+#' @param layers Named list of `sf` polygons from `read_source_layers()`.
+#' @param metrics `sf` polygons from `owm_metrics()`.
+#' @param thresholds Data frame described in `threshold_tests()`.
+#' @param min_area Smallest pond area shown, in square meters (m²).
+#' @return A ggplot.
+plot_area_agreement <- function(layers, metrics, thresholds, min_area) {
+  values <- sf::st_drop_geometry(metrics)
+  tests <- threshold_tests(values, thresholds)
+  rows <- names(source_colors)
+  owm <- dplyr::transmute(
+    values,
+    row = dplyr::if_else(in_nwi, rows[[1]], rows[[2]]),
+    area_m2,
+    shape = dplyr::if_else(tests$rule, "kept", "dropped")
+  )
+  nwi_only <- layers$NWI |>
+    dplyr::filter(
+      lengths(sf::st_intersects(layers$NWI, layers$OmniWaterMask)) == 0,
+      area_m2 >= min_area
+    ) |>
+    sf::st_drop_geometry() |>
+    dplyr::transmute(row = rows[[3]], area_m2, shape = "untested")
+  ponds <- dplyr::bind_rows(owm, nwi_only) |>
+    dplyr::mutate(row = factor(row, rows))
+  row_labels <- stats::setNames(
+    sprintf("%s\n(n = %d)", rows, as.integer(table(ponds$row))),
+    rows
+  )
+  ggplot2::ggplot(
+    ponds,
+    ggplot2::aes(
+      x = .data$area_m2,
+      y = .data$row,
+      color = .data$row,
+      shape = .data$shape
+    )
+  ) +
+    ggplot2::geom_point(
+      position = ggplot2::position_jitter(width = 0, height = 0.25, seed = 1),
+      alpha = 0.7,
+      size = 1.6
+    ) +
+    ggplot2::scale_x_continuous(
+      transform = "log10",
+      breaks = c(300, 1000, 3000, 10000, 30000, 100000),
+      labels = scales::label_comma()
+    ) +
+    # Both on the top row.
+    ggplot2::scale_y_discrete(limits = rev(rows), labels = row_labels) +
+    # The row labels name the sources, so no color legend.
+    ggplot2::scale_color_manual(values = source_colors, guide = "none") +
+    ggplot2::scale_shape_manual(
+      values = c(kept = 16, dropped = 1, untested = 16),
+      breaks = "dropped",
+      labels = "Dropped by the shape rule",
+      name = NULL
+    ) +
+    ggplot2::labs(
+      title = "Pond area by source",
+      x = "Area (m², log scale)",
+      y = NULL
+    ) +
+    chart_theme() +
+    ggplot2::theme(legend.position = "top")
 }

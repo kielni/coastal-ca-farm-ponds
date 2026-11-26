@@ -195,9 +195,12 @@ speck_maps = [
 maps = [
     map_study_area,
     map_wetlands,
+    map_naip_2018_2022,
     *speck_maps,
     *[cir_version(speck_map) for speck_map in speck_maps],
 ]
-# make build only builds the layers of spec; map_wetlands holds
-# farm_owm_water, which also writes the OWM-300 polygons.
-spec = map_wetlands
+# make build only builds the layers of spec and writes only spec to
+# output/project.qgs; map_wetlands holds farm_owm_water, which also writes
+# the OWM-300 polygons. Set to map_naip_2018_2022 for the 2018 review in
+# QGIS; set back to map_wetlands to rebuild the pond layers.
+spec = map_naip_2018_2022

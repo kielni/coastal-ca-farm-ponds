@@ -57,16 +57,13 @@ watersheds <- function(out, bbox) {
     "Loading Watershed Boundary Dataset HU12 polygons from ",
     "hydro.nationalmap.gov"
   )
-  # The service expects geometry as xmin,ymin,xmax,ymax (west,south,east,north).
-  url <- paste0(
-    "https://hydro.nationalmap.gov/arcgis/rest/services/wbd/MapServer/6/query",
-    "?geometry=",
-    paste(bbox, collapse = ","),
-    "&geometryType=esriGeometryEnvelope&inSR=4326",
-    "&spatialRel=esriSpatialRelIntersects",
-    "&outFields=*&outSR=4326&f=geojson"
-  )
-  watersheds <- sf::st_read(url, quiet = TRUE)
+  watersheds <- arcgis_request(
+    "https://hydro.nationalmap.gov/arcgis/rest/services/wbd/MapServer/6",
+    bbox
+  ) |>
+    httr2::req_perform() |>
+    httr2::resp_body_string() |>
+    sf::st_read(quiet = TRUE)
   sf::st_write(watersheds, out, delete_dsn = TRUE, quiet = TRUE)
   logger::log_info("Wrote {nrow(watersheds)} watersheds to {out}")
   invisible(out)
@@ -91,16 +88,16 @@ farmland <- function(out, bbox) {
   )
   # The service returns at most 2000 features per request; the study area
   # bbox returned 1484 in November 2026.
-  url <- paste0(
-    "https://gis.conservation.ca.gov/server/rest/services/DLRP/",
-    "CaliforniaImportantFarmland_2022/MapServer/0/query",
-    "?geometry=",
-    paste(bbox, collapse = ","),
-    "&geometryType=esriGeometryEnvelope&inSR=4326",
-    "&spatialRel=esriSpatialRelIntersects",
-    "&outFields=*&outSR=4326&f=geojson"
-  )
-  farmland <- sf::st_read(url, quiet = TRUE)
+  farmland <- arcgis_request(
+    paste0(
+      "https://gis.conservation.ca.gov/server/rest/services/DLRP/",
+      "CaliforniaImportantFarmland_2022/MapServer/0"
+    ),
+    bbox
+  ) |>
+    httr2::req_perform() |>
+    httr2::resp_body_string() |>
+    sf::st_read(quiet = TRUE)
   sf::st_write(farmland, out, delete_dsn = TRUE, quiet = TRUE)
   logger::log_info("Wrote {nrow(farmland)} farmland polygons to {out}")
   invisible(out)

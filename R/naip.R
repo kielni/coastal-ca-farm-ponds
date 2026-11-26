@@ -27,14 +27,16 @@ naip_tiles <- function(out, bbox, farmland) {
   logger::log_info(
     "Loading NAIP 2022 tile list from planetarycomputer.microsoft.com (STAC)"
   )
-  url <- paste0(
-    "https://planetarycomputer.microsoft.com/api/stac/v1/search",
-    "?collections=naip&bbox=",
-    paste(bbox, collapse = ","),
-    "&datetime=2022-01-01/2022-12-31&limit=200"
-  )
-  response <- tempfile(fileext = ".geojson")
-  download.file(url, response, quiet = TRUE)
+  response <- httr2::request(
+    "https://planetarycomputer.microsoft.com/api/stac/v1/search"
+  ) |>
+    httr2::req_url_query(
+      collections = "naip",
+      bbox = paste(bbox, collapse = ","),
+      datetime = "2022-01-01/2022-12-31",
+      limit = 200
+    ) |>
+    httr2::req_perform()
   # nolint start: commented_code_linter.
   #   {
   #     "type": "FeatureCollection",
@@ -54,30 +56,33 @@ naip_tiles <- function(out, bbox, farmland) {
   # A "next" link appears when more pages follow.
 
   # Load features from `properties`. Does not include image link or top-level links.
-  tiles <- sf::st_read(response, quiet = TRUE)
-  tiles$epsg <- tiles$proj.epsg
+  tiles <- sf::st_read(httr2::resp_body_string(response), quiet = TRUE)
 
   # Load as JSON to access the image and pagination links.
-  items <- jsonlite::read_json(response, simplifyVector = TRUE)
+  items <- httr2::resp_body_json(response, simplifyVector = TRUE)
   if ("next" %in% items$links$rel) {
     stop("NAIP search has more pages; add paging")
   }
   features <- items$features
   # join by id and add href (image link) from `assets`
-  tiles$href <- features$assets$image$href[match(tiles$id, features$id)]
-  tiles <- tiles[, c("id", "datetime", "gsd", "epsg", "href")]
+  tiles <- tiles |>
+    dplyr::mutate(
+      epsg = proj.epsg,
+      href = features$assets$image$href[match(id, features$id)]
+    ) |>
+    dplyr::select(id, datetime, gsd, epsg, href)
 
   # Bounding box matches 77 tiles flown 2022-05-18 and 2022-05-19;
   # 45 intersect farmland or grazing land .
-  land <- sf::st_read(farmland, quiet = TRUE)
-  land <- land[land$land_use %in% c("farmland", "grazing"), ]
+  land <- sf::st_read(farmland, quiet = TRUE) |>
+    dplyr::filter(land_use %in% c("farmland", "grazing"))
   # reproject to match farmland dataset
   footprints <- sf::st_transform(tiles, 26910)
   on_farmland <- lengths(sf::st_intersects(footprints, land)) > 0
   logger::log_info(
     "{sum(on_farmland)} of {nrow(tiles)} NAIP tiles cover farm or grazing land"
   )
-  tiles <- tiles[on_farmland, ]
+  tiles <- dplyr::filter(tiles, on_farmland)
   sf::st_write(tiles, out, delete_dsn = TRUE, quiet = TRUE)
   logger::log_info("Wrote {nrow(tiles)} NAIP tile footprints to {out}")
   invisible(out)
