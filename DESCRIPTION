@@ -12,6 +12,7 @@ Imports:
     paws,
     processx,
     sf,
+    shiny,
     targets,
     terra,
     tigris,

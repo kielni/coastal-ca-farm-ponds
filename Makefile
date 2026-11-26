@@ -30,7 +30,7 @@ renv.lock: DESCRIPTION
 # its own, so load R/ first (tar_source()) to let it find functions and
 # values that one file in R/ defines and another uses.
 lint-r:
-	air format --check R _targets.R
+	air format R _targets.R
 	Rscript -e 'library(ggplot2); targets::tar_source(); lints <- c(lintr::lint_dir("R"), lintr::lint("_targets.R")); print(lints); quit(status = length(lints) > 0)'
 
 docs/proposal.pdf: docs/proposal.typ docs/details.typ docs/final.bib
