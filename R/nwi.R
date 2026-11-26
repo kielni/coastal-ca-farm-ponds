@@ -9,7 +9,7 @@
 #' @param bbox `sf` bbox in EPSG:4326; the query returns polygons that
 #'   intersect it.
 #' @return `out`, invisibly.
-wetlands <- function(out, bbox) {
+download_nwi_dataset <- function(out, bbox) {
   logger::log_info(
     "Loading National Wetlands Inventory polygons from ",
     "fwspublicservices.wim.usgs.gov"
@@ -54,4 +54,148 @@ wetlands <- function(out, bbox) {
   sf::st_write(features, out, delete_dsn = TRUE, quiet = TRUE)
   logger::log_info("Wrote {nrow(features)} wetland polygons to {out}")
   invisible(out)
+}
+
+#' Download NWI mapping project areas for the study area
+#'
+#' Source: NWI Data_Source map service, layer 3 ("Image Year"): one polygon
+#' per mapping project, with the year (`IMAGE_YR`), date, scale and film
+#' type of the imagery NWI mapped it from.
+#' https://fwspublicservices.wim.usgs.gov/wetlandsmapservice/rest/services/Data_Source/MapServer/3
+#'
+#' @param out Path for the output GeoPackage.
+#' @param bbox `sf` bbox in EPSG:4326; the query returns projects that
+#'   intersect it.
+#' @return `out`, invisibly.
+download_nwi_projects <- function(out, bbox) {
+  logger::log_info("Loading NWI mapping project areas (Image Year)")
+  projects <- arcgis_request(
+    paste0(
+      "https://fwspublicservices.wim.usgs.gov/wetlandsmapservice/rest/",
+      "services/Data_Source/MapServer/3"
+    ),
+    bbox
+  ) |>
+    httr2::req_perform() |>
+    httr2::resp_body_string() |>
+    sf::st_read(quiet = TRUE)
+  sf::st_write(projects, out, delete_dsn = TRUE, quiet = TRUE)
+  logger::log_info("Wrote {nrow(projects)} NWI project areas to {out}")
+  invisible(out)
+}
+
+#' Write NWI metadata
+#'
+#' Match each pond to the NWI ponds and lakes that intersect its outline;
+#' keeps the largest.
+#' Decode the NWI `ATTRIBUTE` code (Cowardin classification) into plain English.
+#'
+#' Get image year from the NWI project area  containing the pond's representative point.
+#' Keeps the most recent year.
+#'
+#' @param out Path for the output CSV.
+#' @param ponds_file Path to pond_outlines.gpkg (`pond_outlines()`).
+#' @param wetlands_file Path to farm_wetlands.gpkg: NWI ponds and lakes on
+#'   farm and grazing land.
+#' @param projects_file Path to the NWI project areas (`download_nwi_projects()`).
+#' @return `out`. Writes one row per pond with an NWI match: `pond_id`,
+#'   `nwi_id`, `nwi_code`, `nwi_type` and `nwi_image_year`.
+nwi_classification <- function(out, ponds_file, wetlands_file, projects_file) {
+  ponds <- sf::st_read(ponds_file, quiet = TRUE)
+  wetlands <- sf::st_read(wetlands_file, quiet = TRUE) |>
+    sf::st_transform(sf::st_crs(ponds))
+  wetlands <- dplyr::mutate(
+    wetlands,
+    nwi_area_m2 = as.numeric(sf::st_area(wetlands))
+  )
+  projects <- sf::st_read(projects_file, quiet = TRUE) |>
+    sf::st_transform(sf::st_crs(ponds))
+
+  # from https://www.fws.gov/program/national-wetlands-inventory/classification-codes
+  regimes <- c(
+    A = "temporarily flooded",
+    B = "seasonally saturated",
+    C = "seasonally flooded",
+    E = "seasonally flooded/saturated",
+    F = "semipermanently flooded",
+    G = "intermittently exposed",
+    H = "permanently flooded",
+    J = "intermittently flooded",
+    K = "artificially flooded"
+  )
+  modifiers <- c(
+    b = "beaver",
+    d = "partly drained",
+    f = "farmed",
+    h = "impounded",
+    r = "artificial substrate",
+    s = "spoil",
+    x = "excavated"
+  )
+  # A code reads system, class, water regime, then modifier: PUBHh is
+  #   - palustrine (P)
+  #   - unconsolidated bottom (UB)
+  #   - permanently flooded (H),
+  #  -  impounded (h)
+  # The pattern captures the regime and modifier letters.
+  code_pattern <- "^[A-Z][0-9]?[A-Z]{2}[0-9]?([A-Z]?)([a-z]*)"
+
+  classification <- ponds |>
+    sf::st_join(
+      dplyr::select(wetlands, OBJECTID, ATTRIBUTE, nwi_area_m2),
+      join = sf::st_intersects,
+      left = FALSE
+    ) |>
+    sf::st_drop_geometry() |>
+    dplyr::slice_max(nwi_area_m2, by = pond_id, n = 1, with_ties = FALSE) |>
+    dplyr::mutate(
+      regime_letter = sub(code_pattern, "\\1", ATTRIBUTE),
+      modifier_letter = sub(code_pattern, "\\2", ATTRIBUTE),
+      regime = regimes[regime_letter],
+      modifier = modifiers[modifier_letter],
+      nwi_type = dplyr::if_else(
+        is.na(modifier),
+        regime,
+        paste(regime, modifier, sep = ", ")
+      )
+    )
+  # Codes can stack modifiers (for example "hx"), but the farm ponds' codes
+  # (PABH, PUBHh, PUSCx, ...) have at most one, so the lookup takes one
+  # letter; stop if that changes.
+  stopifnot(
+    "an NWI code has more than one modifier letter" = all(
+      nchar(classification$modifier_letter) <= 1
+    )
+  )
+  classification <- classification |>
+    dplyr::select(
+      pond_id,
+      nwi_id = OBJECTID,
+      nwi_code = ATTRIBUTE,
+      nwi_type
+    )
+
+  image_years <- ponds |>
+    sf::st_point_on_surface() |>
+    sf::st_join(dplyr::select(projects, IMAGE_YR), left = FALSE) |>
+    sf::st_drop_geometry() |>
+    dplyr::summarise(
+      projects = dplyr::n(),
+      nwi_image_year = max(IMAGE_YR),
+      .by = pond_id
+    )
+  logger::log_info(
+    "{sum(image_years$projects > 1)} ponds lie in more than one NWI project ",
+    "area; kept the most recent image year"
+  )
+
+  classification <- classification |>
+    dplyr::left_join(
+      dplyr::select(image_years, pond_id, nwi_image_year),
+      by = "pond_id"
+    )
+  logger::log_info(
+    "{nrow(classification)} of {nrow(ponds)} ponds match an NWI pond or lake"
+  )
+  write_csv(classification, out)
 }

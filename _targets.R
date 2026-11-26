@@ -71,7 +71,24 @@ list(
   # National Wetlands Inventory dataset, for mapped ponds
   tar_target(
     wetlands_file,
-    wetlands("data/raw/wetlands.gpkg", study_bbox),
+    download_nwi_dataset("data/raw/wetlands.gpkg", study_bbox),
+    format = "file"
+  ),
+  # NWI mapping project areas, with the year of the imagery behind them
+  tar_target(
+    nwi_projects_file,
+    download_nwi_projects("data/raw/nwi_projects.gpkg", study_bbox),
+    format = "file"
+  ),
+  # Pond catalog, step 2: NWI code, its meaning, image year
+  tar_target(
+    nwi_metadata,
+    write_nwi_metadata(
+      "data/derived/nwi_metadata.csv",
+      pond_outlines_file,
+      farm_wetlands_file,
+      nwi_projects_file
+    ),
     format = "file"
   ),
 
