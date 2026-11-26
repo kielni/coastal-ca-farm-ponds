@@ -100,7 +100,7 @@ download_nwi_projects <- function(out, bbox) {
 #' @param projects_file Path to the NWI project areas (`download_nwi_projects()`).
 #' @return `out`. Writes one row per pond with an NWI match: `pond_id`,
 #'   `nwi_id`, `nwi_code`, `nwi_type` and `nwi_image_year`.
-nwi_classification <- function(out, ponds_file, wetlands_file, projects_file) {
+write_nwi_metadata <- function(out, ponds_file, wetlands_file, projects_file) {
   ponds <- sf::st_read(ponds_file, quiet = TRUE)
   wetlands <- sf::st_read(wetlands_file, quiet = TRUE) |>
     sf::st_transform(sf::st_crs(ponds))
@@ -198,4 +198,48 @@ nwi_classification <- function(out, ponds_file, wetlands_file, projects_file) {
     "{nrow(classification)} of {nrow(ponds)} ponds match an NWI pond or lake"
   )
   write_csv(classification, out)
+}
+
+#' Select NWI ponds and lakes on farm and grazing land
+#'
+#' Repair invalid NWI polygons and clip them to the coastal zone. The raw
+#' download has 32 self-intersecting polygons.
+#'
+#' Keep ponds and lakes (`WETLAND_TYPE` "Freshwater Pond" or "Lake") of all
+#' sizes.
+#'
+#' Keep a pond when its representative point falls inside an FMMP farmland
+#' or grazing polygon.
+#'
+#' @param out Path for the output GeoPackage.
+#' @param wetlands_file Path to the raw NWI GeoPackage from
+#'   [download_nwi_dataset()].
+#' @param coastal_file Path to the coastal zone GeoPackage from
+#'   [build_coastal_zone()].
+#' @param farmland_file Path to the coastal farmland GeoPackage from
+#'   [build_coastal_farmland()].
+#' @return `out`. Writes NWI polygons with their attributes, in EPSG:26910.
+build_farm_wetlands <- function(
+  out,
+  wetlands_file,
+  coastal_file,
+  farmland_file
+) {
+  ponds <- sf::st_read(wetlands_file, quiet = TRUE) |>
+    dplyr::filter(WETLAND_TYPE %in% c("Freshwater Pond", "Lake")) |>
+    sf::st_transform(26910) |>
+    sf::st_make_valid() |>
+    clip_polygons(sf::st_read(coastal_file, quiet = TRUE))
+  farm <- sf::st_read(farmland_file, quiet = TRUE) |>
+    dplyr::filter(land_use != "water")
+  points <- sf::st_point_on_surface(sf::st_geometry(ponds))
+  on_farm <- lengths(sf::st_within(points, farm)) > 0
+  farm_ponds <- ponds[on_farm, ] |>
+    dplyr::mutate(pond_id = make_pond_id(points[on_farm]), .before = 1) |>
+    sf::st_cast("MULTIPOLYGON")
+  logger::log_info(
+    "Kept {nrow(farm_ponds)} of {nrow(ponds)} NWI ponds and lakes on farm ",
+    "and grazing land"
+  )
+  write_gpkg(farm_ponds, out)
 }

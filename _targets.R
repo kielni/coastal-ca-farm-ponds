@@ -39,21 +39,12 @@ list(
   # Coastal zone: Pacific-draining watersheds within the counties, from
   # Half Moon Bay to Santa Cruz.
   tar_target(
-    box_file,
-    build_study_area_boundary(
-      "data/derived/study_box.gpkg",
-      study_area_file,
-      counties_file
-    ),
-    format = "file"
-  ),
-  tar_target(
     coastal_file,
     build_coastal_zone(
       "data/derived/coastal_zone.gpkg",
+      study_area_file,
       watersheds_file,
-      counties_file,
-      box_file
+      counties_file
     ),
     format = "file"
   ),
@@ -126,19 +117,20 @@ list(
   tar_target(owm_runner, "tools/owm.py", format = "file"),
   tar_target(
     water_mask_files,
-    water_masks(owm_runner, "data/derived/water_mask", naip_image_files),
+    build_water_masks(owm_runner, "data/derived/water_mask", naip_image_files),
     format = "file"
   ),
   tar_target(
     water_mask_vrt_file,
-    water_mask_vrt(
+    build_water_mask_vrt(
       "data/derived/water_mask/water_mask_2022.vrt",
       water_mask_files
     ),
     format = "file"
   ),
 
-  # Water on farm and grazing land from NWI, Overture and OmniWaterMask.
+  # !!! start here
+  # Water on farm and grazing land from NWI and OmniWaterMask.
   # TODO: port pond_maps layers farm_wetlands.py, farm_overture_water.py and
   # farm_owm_water.py to R; until then, pond_maps builds these files (make
   # build), and R reruns when they change.

@@ -103,7 +103,11 @@ download_fmmp_farmland <- function(out, bbox) {
   invisible(out)
 }
 
-#' Build the study area box: Half Moon Bay to Santa Cruz, across the counties
+#' Build the coastal zone: between the Pacific coast and the Coast Range
+#'
+#' Select HU12 watersheds in HU8 subbasins that drain to the Pacific,
+#' dissolve into one polygon. Clip to the shoreline-clipped county polygons,
+#' then to the study area box:
 #'
 #' - north: Half Moon Bay city point + 1000 m
 #' - south: Santa Cruz city point - 3000 m, so the box includes the coast
@@ -111,15 +115,19 @@ download_fmmp_farmland <- function(out, bbox) {
 #'   of the city point
 #' - west and east: San Mateo and Santa Cruz county extent + 1000 m
 #'
-#' Builds the box in EPSG:26910 (meters), so the north and south edges
+#' Build the box in EPSG:26910 (meters), so the north and south edges
 #' follow UTM grid lines rather than lines of latitude.
+#'
+#' Every HU12 in these two HU8s drains to OCEAN through its `tohuc` chain;
+#' HU8s 18050003 and 18050004 drain to San Francisco Bay.
 #'
 #' @param out Path for the output GeoPackage.
 #' @param config Path to config/study_area.yml, which holds the city
 #'   internal points (NAD83, EPSG:4269).
+#' @param watersheds_file Path to the WBD HU12 GeoPackage.
 #' @param counties_file Path to the county borders GeoPackage.
-#' @return `out`. Writes one polygon in EPSG:26910.
-build_study_area_boundary <- function(out, config, counties_file) {
+#' @return `out`. Writes the coastal zone polygon in EPSG:26910.
+build_coastal_zone <- function(out, config, watersheds_file, counties_file) {
   study_area <- yaml::read_yaml(config)
   # Census Gazetteer city points are NAD83 (EPSG:4269).
   cities <- sf::st_sfc(
@@ -130,51 +138,31 @@ build_study_area_boundary <- function(out, config, counties_file) {
     sf::st_transform(26910) |>
     sf::st_coordinates()
   counties <- sf::st_read(counties_file, quiet = TRUE) |>
-    sf::st_transform(26910) |>
-    sf::st_bbox()
+    sf::st_transform(26910)
+  county_extent <- sf::st_bbox(counties)
   box <- sf::st_bbox(
     c(
-      xmin = counties[["xmin"]] - 1000,
+      xmin = county_extent[["xmin"]] - 1000,
       ymin = cities[2, "Y"] - 3000,
-      xmax = counties[["xmax"]] + 1000,
+      xmax = county_extent[["xmax"]] + 1000,
       ymax = cities[1, "Y"] + 1000
     ),
     crs = 26910
-  )
-  sf::st_sf(name = "study area boundary", geometry = sf::st_as_sfc(box)) |>
-    write_gpkg(out)
-}
+  ) |>
+    sf::st_as_sfc()
 
-#' Build the coastal zone: between the Pacific coast and the Coast Range
-#'
-#' Select HU12 watersheds in HU8 subbasins that drain to the Pacific,
-#' dissolve into one polygon. Clip to the shoreline-clipped county polygons,
-#' then to the study area.
-#'
-#' Every HU12 in these two HU8s drains to OCEAN through its `tohuc` chain;
-#' HU8s 18050003 and 18050004 drain to San Francisco Bay.
-#'
-#' @param out Path for the output GeoPackage.
-#' @param watersheds_file Path to the WBD HU12 GeoPackage.
-#' @param counties_file Path to the county borders GeoPackage.
-#' @param box_file Path to the study area box GeoPackage from
-#'   [build_study_area_boundary()].
-#' @return `out`. Writes the coastal zone polygon in EPSG:26910.
-build_coastal_zone <- function(out, watersheds_file, counties_file, box_file) {
   hu12 <- sf::st_read(watersheds_file, quiet = TRUE)
   coastal <- hu12 |>
     # HU8 subbasins that drain to the Pacific: San Francisco Coastal South
     # (18050006) and San Lorenzo-Soquel (18060015).
     dplyr::filter(stringr::str_starts(huc12, "18050006|18060015")) |>
     sf::st_transform(26910)
-  counties <- sf::st_read(counties_file, quiet = TRUE) |>
-    sf::st_transform(26910)
   zone <- sf::st_sf(
     name = "study area boundary",
     geometry = sf::st_union(coastal)
   ) |>
     clip_polygons(counties) |>
-    clip_polygons(sf::st_read(box_file, quiet = TRUE))
+    clip_polygons(box)
   logger::log_info(
     "Dissolved {nrow(coastal)} of {nrow(hu12)} HU12s into the coastal zone"
   )

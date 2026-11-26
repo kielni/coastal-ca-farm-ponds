@@ -5,8 +5,7 @@ Turns the OmniWaterMask water masks (R/omni_water_mask.R, one mask
 per NAIP tile, 1 = water, 0.6 m) into contiguous water areas: each group of
 water pixels that touch along an edge becomes one polygon. Keeps every area,
 down to single pixels (0.36 m²), with its area (`area_m2`), because the
-minimum pond size is still to be decided from the size distributions
-(TODO.md "water size distributions").
+minimum pond size is still to be decided from the size distributions.
 
 Adjacent NAIP tiles overlap, so the same pond can appear in two masks;
 merging overlapping polygons counts it once. Then keeps an area when its
