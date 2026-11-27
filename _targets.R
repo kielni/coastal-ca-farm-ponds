@@ -279,6 +279,28 @@ list(
     format = "file"
   ),
 
+  # Visual review: a seeded random sample of filtered ponds with NAIP imagery
+  tar_target(
+    review_files,
+    write_review_files(
+      "data/derived/review",
+      filtered_ponds_file,
+      naip_vrt_file
+    ),
+    format = "file"
+  ),
+  # Ratings created by review
+  tar_target(ratings_file, "data/pond_ratings.csv", format = "file"),
+  tar_target(
+    review_summary_file,
+    write_review_summary(
+      "data/derived/review_summary.csv",
+      stringr::str_subset(review_files, "\\.gpkg$"),
+      ratings_file
+    ),
+    format = "file"
+  ),
+
   # Sentinel-2 dataset, rainy and dry season views
   tar_target(
     sentinel_files,

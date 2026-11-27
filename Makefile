@@ -1,4 +1,4 @@
-.PHONY: pdf clean preview lint deps lint-r analysis
+.PHONY: pdf clean preview lint deps lint-r analysis review
 
 # Build the proposal and the final report.
 pdf: docs/proposal.pdf docs/final.pdf
@@ -11,6 +11,13 @@ pdf: docs/proposal.pdf docs/final.pdf
 # activates renv.
 analysis:
 	Rscript -e 'targets::tar_make()'
+
+# Rate the review sample in a local Shiny app (R/review_app.R); ratings go
+# to data/pond_ratings.csv. tar_load_globals() loads the R/ functions and the
+# pond rule limits from _targets.R. Run `make analysis` first to write the
+# sample and images.
+review:
+	Rscript -e 'targets::tar_load_globals(); run_review_app(min_area, min_share_after_opening, max_elongation)'
 
 # Install R packages listed in DESCRIPTION and record them in renv.lock.
 # Pass package names explicitly: with pak enabled, a bare renv::install()

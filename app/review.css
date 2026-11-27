@@ -1,0 +1,23 @@
+/* Styles for the review app (R/review_app.R). */
+body { font-family: sans-serif; margin: 16px; }
+.bars { display: grid; grid-template-columns: repeat(4, 220px); gap: 24px; }
+.track { position: relative; height: 8px; background: #ddd; margin: 6px 0; }
+.marker { position: absolute; top: -5px; width: 4px; height: 18px;
+  margin-left: -2px; background: #0066ff; }
+.tick { position: absolute; top: -3px; width: 1px; height: 14px;
+  background: #555; }
+.ends { display: flex; justify-content: space-between; font-size: 12px;
+  color: #555; }
+.images { display: grid; grid-template-columns: auto auto; gap: 8px;
+  justify-content: start; margin: 16px 0; }
+.images img { max-width: none; }
+.ratings { display: inline-block; padding: 8px; margin-right: 48px;
+  border: 1px solid #ccc; border-radius: 6px; background: #f7f7f7; }
+.ratings .btn { margin-right: 8px; color: white; border: none; }
+.ratings .btn:last-child { margin-right: 0; }
+.ratings .btn:hover { color: white; filter: brightness(0.9); }
+.ratings .rate-pond { background: #1a9641; }
+.ratings .rate-not-pond { background: #d7191c; }
+.ratings .rate-unclear { background: #888; }
+.direction { font-style: italic; }
+.last { color: #555; }
