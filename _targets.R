@@ -239,6 +239,23 @@ list(
     format = "file"
   ),
 
+  # Overture Maps roads, including farm and fire roads, for road access
+  tar_target(
+    roads_file,
+    download_overture_roads("data/raw/roads.gpkg", study_bbox),
+    format = "file"
+  ),
+  # Distance from each filtered pond to the nearest mapped road
+  tar_target(
+    road_distance_file,
+    write_road_distance(
+      "data/derived/pond_road_distance.csv",
+      filtered_ponds_file,
+      roads_file
+    ),
+    format = "file"
+  ),
+
   # Sentinel-2 dataset, rainy and dry season views
   tar_target(
     sentinel_files,
