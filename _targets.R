@@ -23,6 +23,11 @@ min_ndwi <- -1
 # compactness measure
 min_share_after_opening <- 0.6
 
+# NHD positional accuracy at 1:24,000, in meters: 90% of well-defined
+# features lie within 40 feet (National Map Accuracy Standards).
+# https://www.usgs.gov/faqs/what-positional-accuracy-national-hydrography-dataset-nhd
+max_stream_distance <- 12.2
+
 # Sentinel-2 dates with 0% cloud for rainy (March) and dry (October) seasons
 sentinel_dates <- c(rainy = "2026-03-24", dry = "2026-10-15")
 
@@ -252,6 +257,24 @@ list(
       "data/derived/pond_road_distance.csv",
       filtered_ponds_file,
       roads_file
+    ),
+    format = "file"
+  ),
+
+  # National Hydrography Dataset flowlines, for ponds on or next to a stream
+  tar_target(
+    nhd_flowlines_file,
+    download_nhd_flowlines("data/raw/nhd_flowlines.gpkg", study_bbox),
+    format = "file"
+  ),
+  # Distance from each filtered pond to the nearest flowline
+  tar_target(
+    stream_distance_file,
+    write_stream_distance(
+      "data/derived/pond_stream_distance.csv",
+      filtered_ponds_file,
+      nhd_flowlines_file,
+      max_stream_distance
     ),
     format = "file"
   ),

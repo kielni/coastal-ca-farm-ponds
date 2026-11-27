@@ -19,6 +19,14 @@ __all__ = [
     "FMMP_FARMLAND",
     "FMMP_GRAZING",
     "FMMP_WATER",
+    "NHD_ARTIFICIAL_PATH",
+    "NHD_CANAL_DITCH",
+    "NHD_COASTLINE",
+    "NHD_CONNECTOR",
+    "NHD_EPHEMERAL",
+    "NHD_INTERMITTENT",
+    "NHD_PERENNIAL",
+    "NHD_PIPELINE",
     "NON_FARMLAND_SHADE",
     "NWI_DEEPWATER",
     "NWI_EMERGENT",
@@ -131,3 +139,14 @@ NON_FARMLAND_SHADE = Color.from_hex("#d9d9d9", alpha=170)
 SENTINEL_FILTERED_POND = Color.from_hex("#ffff33")
 SENTINEL_WATER_RAINY = Color.from_hex("#00ffff")
 SENTINEL_WATER_DRY = Color.from_hex("#ff7f00")
+# NHD flowlines by stream type (layers/nhd_flowlines.py): streams in blues,
+# darkest for perennial; canals brown; network-only lines (artificial paths,
+# connectors) gray; pipelines black; coastline pale gray.
+NHD_PERENNIAL = Color.from_hex("#08519c")
+NHD_INTERMITTENT = Color.from_hex("#3182bd")
+NHD_EPHEMERAL = Color.from_hex("#9ecae1")
+NHD_CANAL_DITCH = Color.from_hex("#8c510a")
+NHD_ARTIFICIAL_PATH = Color.from_hex("#737373")
+NHD_CONNECTOR = Color.from_hex("#969696")
+NHD_PIPELINE = BLACK
+NHD_COASTLINE = Color.from_hex("#d9d9d9")

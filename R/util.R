@@ -23,6 +23,54 @@ arcgis_request <- function(layer_url, bbox) {
     )
 }
 
+#' Download every feature of an ArcGIS map service layer within a bbox.
+#'
+#' Counts the features first, then pages through the layer with
+#' `resultOffset`, `page_size` features at a time.
+#'
+#' @param layer_url URL of the layer, ending in its layer number.
+#' @param bbox `sf` bbox in EPSG:4326.
+#' @param page_size Features per request; at most the layer's
+#'   `maxRecordCount`.
+#' @param name Name of the data, for the log and the progress bar.
+#' @return `sf` features in EPSG:4326, with all fields.
+arcgis_features <- function(layer_url, bbox, page_size, name) {
+  request <- arcgis_request(layer_url, bbox)
+  count <- request |>
+    httr2::req_url_query(returnCountOnly = "true", f = "json") |>
+    httr2::req_perform() |>
+    httr2::resp_body_json() |>
+    purrr::pluck("count")
+  pages <- ceiling(count / page_size)
+  logger::log_info(
+    "Downloading {count} {name} features in {pages} pages of {page_size}"
+  )
+  responses <- request |>
+    # keeps pages from overlapping
+    httr2::req_url_query(
+      orderByFields = "OBJECTID",
+      resultRecordCount = page_size
+    ) |>
+    httr2::req_perform_iterative(
+      next_req = httr2::iterate_with_offset(
+        "resultOffset",
+        start = 0,
+        offset = page_size
+      ),
+      max_reqs = pages,
+      progress = name
+    )
+  features <- httr2::resps_data(
+    responses,
+    \(resp) sf::st_read(httr2::resp_body_string(resp), quiet = TRUE)
+  )
+  stopifnot(
+    "Pages overlap: duplicate OBJECTID" = !any(duplicated(features$OBJECTID)),
+    "Feature count differs from the layer's count" = nrow(features) == count
+  )
+  features
+}
+
 # Save target values to files. Each function returns the path, so a
 # `format = "file"` target can track the file.
 

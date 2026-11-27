@@ -4,7 +4,7 @@
 #' read by bounding box with the overtureR package. Overture roads come from
 #' OpenStreetMap, including public streets and
 #'   - `track` (farm and fire roads)
-#'   - `service`: 
+#'   - `service`:
 #'   - `unclassified`
 #'   - `path`
 #' Data is (c) OpenStreetMap contributors, ODbL.

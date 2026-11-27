@@ -16,6 +16,7 @@ from .layers.naip_years import (
     naip_2020_cir,
     naip_2020_true_color,
 )
+from .layers.nhd_flowlines import nhd_flowlines
 from .layers.owm_300_shapes import owm_300_shapes
 from .layers.owm_specks import (
     farmland_outline,
@@ -248,6 +249,17 @@ map_sentinel_pixels_10000 = map_sentinel_pixels_500.model_copy(
     }
 )
 
+# Filtered ponds over NHD flowlines by stream type, to review which ponds
+# lie on or next to a mapped stream (TODO.md "stream lines from NHD").
+map_streams = Map(
+    id="streams",
+    title="Filtered Ponds and NHD Flowlines",
+    crs=CRS,
+    # No extent: fit to the visible layers, as map_wetlands does.
+    legend_loc="upper right",
+    layers=[filtered_ponds, nhd_flowlines, study_area_limits, coastal_watersheds],
+)
+
 sentinel_maps = [
     map_sentinel,
     map_sentinel_pixels_500,
@@ -267,6 +279,7 @@ maps = [
     map_study_area,
     map_wetlands,
     map_naip_2018_2022,
+    map_streams,
     *sentinel_maps,
     *speck_maps,
     *[cir_version(speck_map) for speck_map in speck_maps],
