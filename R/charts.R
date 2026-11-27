@@ -83,3 +83,12 @@ line_label <- function(position, label, aesthetic = "x") {
     )
   }
 }
+
+#' Format dates as M/D/YYYY for display, without leading zeros.
+#'
+#' @param dates Dates, or character dates as "YYYY-MM-DD".
+#' @return Character vector, for example "3/24/2026".
+format_display_date <- function(dates) {
+  parts <- as.POSIXlt(dates)
+  sprintf("%d/%d/%d", parts$mon + 1, parts$mday, parts$year + 1900)
+}

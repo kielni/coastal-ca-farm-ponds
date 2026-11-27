@@ -27,6 +27,15 @@ from .layers.owm_specks import (
     owm_specks_300,
 )
 from .layers.pond_boxes import nwi_pond_boxes, owm_300_boxes, pond_id_labels
+from .layers.sentinel import (
+    filtered_ponds,
+    naip_2022_true_color,
+    sentinel_dry_true_color,
+    sentinel_owm_dry,
+    sentinel_owm_rainy,
+    sentinel_pond_sources,
+    sentinel_rainy_true_color,
+)
 from .layers.sentinel_2026 import sentinel_2026_true_color
 from .layers.study_area_box import study_area_box
 from .layers.study_area_limits import study_area_limits
@@ -82,7 +91,7 @@ map_wetlands = Map(
 # pond_maps/output/project.qgs in QGIS and zoom to about 1:1000 to see
 # single 0.6 m pixels; toggle false color to tell shadows from water.
 map_specks = Map(
-    id="map_specks",
+    id="specks",
     title="OmniWaterMask Water Areas by Size",
     crs=CRS,
     # Footprint of the NAIP tile (gdalinfo).
@@ -93,7 +102,7 @@ map_specks = Map(
 # The same tile, showing only water areas of 300 m² or more.
 map_specks_300 = map_specks.model_copy(
     update={
-        "id": "map_specks_300",
+        "id": "specks_300",
         "title": "OmniWaterMask Water Areas of 300 m² or More",
         "layers": [owm_specks_300, naip_false_color, naip_true_color],
     }
@@ -105,7 +114,7 @@ map_specks_300 = map_specks.model_copy(
 # find_speck_window() in claude.py (500 m grid aligned to the tile corner,
 # 2026-11-14). The whole square is one FMMP Grazing Land polygon.
 map_speck_detail = Map(
-    id="map_speck_detail",
+    id="speck_detail",
     title="OmniWaterMask Water Areas, 500 m Detail",
     crs=CRS,
     extent=Extent(xmin=560670, ymin=4136060, xmax=561170, ymax=4136560, crs=CRS),
@@ -122,7 +131,7 @@ map_speck_detail = Map(
 # The same 500 m square, showing only water areas of 300 m² or more.
 map_speck_detail_300 = map_speck_detail.model_copy(
     update={
-        "id": "map_speck_detail_300",
+        "id": "speck_detail_300",
         "title": "OmniWaterMask Water Areas of 300 m² or More, 500 m Detail",
         "layers": [owm_specks_300, *map_speck_detail.layers[1:]],
     }
@@ -149,7 +158,7 @@ def cir_version(speck_map: Map) -> Map:
 # opening, to check whether shape tells ponds from creeks.
 map_owm_300_shapes = map_specks.model_copy(
     update={
-        "id": "map_owm_300_shapes",
+        "id": "owm_300_shapes",
         "title": "OWM-300 by Share Left After 5 m Opening",
         "layers": [owm_300_shapes, naip_false_color, naip_true_color],
     }
@@ -160,7 +169,7 @@ map_owm_300_shapes = map_specks.model_copy(
 # shadows, which move with the sun (TODO.md "plan to compare 2018 and 2022 NAIP"). Review in QGIS
 # (pond_maps/output/project.qgs): toggle the imagery layers to compare years.
 map_naip_2018_2022 = Map(
-    id="map_naip_2018_2022",
+    id="naip_2018_2022",
     title="Pond Candidates in NAIP 2016 to 2022",
     crs=CRS,
     # Footprint of the 2018 tile (STAC item
@@ -184,6 +193,68 @@ map_naip_2018_2022 = Map(
     ],
 )
 
+# Filtered ponds by whether Sentinel-2 OmniWaterMask water overlaps them, in
+# the style of map_wetlands.
+map_sentinel = Map(
+    id="sentinel",
+    title="Filtered Ponds and Sentinel-2 Water",
+    crs=CRS,
+    # No extent: fit to the visible layers, as map_wetlands does.
+    legend_loc="upper right",
+    layers=[
+        sentinel_pond_sources,
+        study_area_limits,
+        coastal_watersheds,
+        # Hidden; listed so alidade-build builds the hole-free pond outlines
+        # the detail maps draw.
+        filtered_ponds.model_copy(update={"visible": False}),
+    ],
+)
+
+# Pixel-scale detail: three filtered ponds of about 500, 2,000 and
+# 10,000 m², each centered in a 300 m square (30 x 30 Sentinel-2 pixels) so
+# all three share one scale, from pick_sentinel_detail_ponds() in
+# pond_maps/sentinel_detail.py (2026-11-27). The 489 m² pond is mapped by
+# NAIP and NWI but Sentinel finds no water; the 2,045 m² pond holds
+# Sentinel water in the rainy season only; the 10,598 m² pond in both
+# seasons. Toggle NAIP 2022 to see the pond at 0.6 m and the dry-season
+# image to compare.
+map_sentinel_pixels_500 = Map(
+    id="sentinel_pixels_500",
+    title="Sentinel-2 Pixels: 489 m² Pond (p_571300_4097840)",
+    crs=CRS,
+    extent=Extent(xmin=571150, ymin=4097690, xmax=571450, ymax=4097990, crs=CRS),
+    layers=[
+        filtered_ponds,
+        sentinel_owm_rainy,
+        sentinel_owm_dry,
+        sentinel_rainy_true_color,
+        sentinel_dry_true_color.model_copy(update={"visible": False}),
+        naip_2022_true_color.model_copy(update={"visible": False}),
+    ],
+)
+map_sentinel_pixels_2000 = map_sentinel_pixels_500.model_copy(
+    update={
+        "id": "sentinel_pixels_2000",
+        "title": "Sentinel-2 Pixels: 2,045 m² Pond (p_555550_4133670)",
+        "extent": Extent(xmin=555400, ymin=4133520, xmax=555700, ymax=4133820, crs=CRS),
+    }
+)
+map_sentinel_pixels_10000 = map_sentinel_pixels_500.model_copy(
+    update={
+        "id": "sentinel_pixels_10000",
+        "title": "Sentinel-2 Pixels: 10,598 m² Pond (p_554940_4131720)",
+        "extent": Extent(xmin=554790, ymin=4131570, xmax=555090, ymax=4131870, crs=CRS),
+    }
+)
+
+sentinel_maps = [
+    map_sentinel,
+    map_sentinel_pixels_500,
+    map_sentinel_pixels_2000,
+    map_sentinel_pixels_10000,
+]
+
 speck_maps = [
     map_specks,
     map_specks_300,
@@ -196,11 +267,13 @@ maps = [
     map_study_area,
     map_wetlands,
     map_naip_2018_2022,
+    *sentinel_maps,
     *speck_maps,
     *[cir_version(speck_map) for speck_map in speck_maps],
 ]
 # make build only builds the layers of spec and writes only spec to
 # output/project.qgs; map_wetlands holds farm_owm_water, which also writes
 # the OWM-300 polygons. Set to map_naip_2018_2022 for the 2018 review in
-# QGIS; set back to map_wetlands to rebuild the pond layers.
-spec = map_naip_2018_2022
+# QGIS; set back to map_wetlands to rebuild the pond layers. Set to
+# map_sentinel to build sentinel_pond_sources.
+spec = map_sentinel

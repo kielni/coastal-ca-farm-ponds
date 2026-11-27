@@ -23,6 +23,9 @@ min_ndwi <- -1
 # compactness measure
 min_share_after_opening <- 0.6
 
+# Sentinel-2 dates with 0% cloud for rainy (March) and dry (October) seasons
+sentinel_dates <- c(rainy = "2026-03-24", dry = "2026-10-15")
+
 list(
   # Study area
   tar_target(study_area_file, "config/study_area.yml", format = "file"),
@@ -224,15 +227,59 @@ list(
     format = "file"
   ),
 
-  # TODO: !!!
-  # Pond catalog, step 2: NWI code, its meaning, image year
+  # NWI classification and image year
   tar_target(
     nwi_metadata,
     write_nwi_metadata(
       "data/derived/nwi_metadata.csv",
-      pond_candidates_file,
+      filtered_ponds_file,
       farm_wetlands_file,
       nwi_projects_file
+    ),
+    format = "file"
+  ),
+
+  # Sentinel-2 dataset, rainy and dry season views
+  tar_target(
+    sentinel_files,
+    download_sentinel_scenes(filtered_ponds_file, sentinel_dates),
+    format = "file"
+  ),
+  # OmniWaterMask on the Sentinel-2 scenes
+  tar_target(
+    sentinel_owm_files,
+    build_water_masks(
+      owm_runner,
+      "data/derived/sentinel_water_mask",
+      stringr::str_subset(sentinel_files, "_rgbn\\.tif$")
+    ),
+    format = "file"
+  ),
+  # Each season's water areas on farm and grazing land
+  tar_target(
+    sentinel_water_files,
+    build_sentinel_water(sentinel_owm_files, farmland_file, min_area),
+    format = "file"
+  ),
+  # NDWI, and classification (perennial or seasonal)
+  tar_target(
+    sentinel_ndwi_files,
+    write_sentinel_ndwi_files(
+      filtered_ponds_file,
+      sentinel_water_files,
+      sentinel_files,
+      sentinel_dates
+    ),
+    format = "file"
+  ),
+  # Sentinel-2 tables and charts
+  tar_target(
+    sentinel_report_files,
+    write_sentinel_report(
+      sentinel_ndwi_files,
+      filtered_ponds_file,
+      sentinel_water_files,
+      sentinel_dates
     ),
     format = "file"
   )

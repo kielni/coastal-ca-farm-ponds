@@ -5,24 +5,26 @@
 
 | File | Description | Origin |
 |---|---|---|
-| `data/raw/naip_2018/ca_m_3712246_ne_10_060_20180804.tif` | Pond ids (2018 tile) |  |
-| `data/raw/sentinel_2026/S2C_MSIL2A_20260423T184921_R113_T10SEG_20260423T230910_visual.tif` | Sentinel-2 2026-04-23 (true color, 10 m) |  |
-| `data/raw/naip_2020/ca_m_3712246_ne_10_060_20200527.tif` | NAIP 2020 (true color) |  |
-| `data/raw/naip_2016/ca_m_3712246_ne_10_060_20160619.tif` | NAIP 2016 (true color) |  |
-| `data/raw/naip/ca_m_3712246_ne_10_060_20220519.tif` | NAIP 2022 (true color) |  |
+| `data/raw/watersheds.gpkg` | HU12 subwatershed polygons intersecting the study area | USGS Watershed Boundary Dataset map service |
+| `data/derived/pond_metrics.gpkg` | Ponds that pass the pond rule, outer outline only | R/metrics.R on NAIP 2022 OmniWaterMask and NWI |
 
 ## Processing Steps
 
-1. **Pond ids (2018 tile)** — Keep the farm_pond_sources points inside the NAIP 2018 tile
-2. **NWI ponds (bounding box)** — Replace each input polygon with its bounding box
-3. **OmniWaterMask 300 m² or more (bounding box)** — Replace each input polygon with its bounding box
+1. **Filtered ponds (NAIP 2022, NWI)** — Write the filtered ponds with their holes filled, for display
+2. **Filtered Ponds and Sentinel-2 Water** — Class each filtered pond and each unmatched Sentinel water area by
+3. **Coastal zone (Pacific-draining watersheds)** — Dissolve coastal HU12s; clip to the counties, then the study area box
+4. **Study area limits** — Clip the box's north and south edges to the coastal zone
 
 ## Data Flow
 
 ```mermaid
 flowchart LR
-    farm_pond_sources --> pond_id_labels
-    nwi_farm_wetlands --> nwi_pond_boxes
-    owm_300_shapes --> owm_300_boxes
+    filtered_ponds --> sentinel_pond_sources
+    sentinel_owm_rainy --> sentinel_pond_sources
+    sentinel_owm_dry --> sentinel_pond_sources
+    study_area_box --> study_area_limits
+    coastal_watersheds --> study_area_limits
+    study_counties --> coastal_watersheds
+    study_area_box --> coastal_watersheds
 ```
 <!-- auto:end -->

@@ -1,29 +1,30 @@
-# Sentinel-2 on two dates, in the rainy season and at the end of the dry
-# season:
+# Sentinel-2 imagery, rainy and dry season views
 #   - scene list from the Planetary Computer STAC API
 #   - blue, green, red, NIR and scene classification bands, clipped to the
-#     ponds in each tile, then a VRT mosaic per date and band and a 4-band
-#     GeoTIFF per scene
-#   - NDWI at each filtered pond's representative point, charts, and a
-#     seasonal or perennial class
+#     ponds in each tile
+#   - VRT mosaic and GeoTIFF
+#   - NDWI for pond representative point, charts, and seasonal/perennial class
 #   - OmniWaterMask water areas that hold water in both seasons
 
-# Bands to download, 10 m: blue (B02), green (B03), red (B04) and NIR (B08);
-# green and NIR for NDWI, all four for OmniWaterMask. The scene
-# classification (SCL, 20 m) masks clouds.
+# Download blue (B02), green (B03), red (B04) and NIR (B08);
+# scene classification (SCL, 20 m) masks clouds.
 sentinel_bands <- c("B02", "B03", "B04", "B08", "SCL")
 
-# Pond size bands for the Sentinel tables, in square meters (m²): 10 m
-# pixels miss most ponds under 1,000 m² and resolve ponds over 3,000 m².
+sentinel_dir <- "data/raw/sentinel"
+
+# Smallest Sentinel-2 NDWI that counts as water (McFeeters 1996).
+min_water_ndwi <- 0
+
+# Pond area bands for the Sentinel tables, in square meters (m²)
 pond_size_breaks <- c(0, 1000, 3000, 10000, Inf)
 pond_size_labels <- c(
   "under 1,000 m²",
-  "1,000–3,000 m²",
-  "3,000–10,000 m²",
+  "1,000-3,000 m²",
+  "3,000-10,000 m²",
   "over 10,000 m²"
 )
 
-#' List the Sentinel-2 scenes on given dates that cover the ponds
+#' List the Sentinel-2 scenes on given dates that cover the ponds.
 #'
 #' Source: Copernicus Sentinel-2 Level-2A (surface reflectance),
 #' cloud-optimized GeoTIFFs from the Microsoft Planetary Computer STAC API,
@@ -36,9 +37,8 @@ pond_size_labels <- c(
 #' @param ponds_file Path to the filtered ponds GeoPackage (EPSG:26910).
 #' @param dates Named character vector of dates, "YYYY-MM-DD".
 #' @return `out`. Writes one footprint per scene in EPSG:4326 with `date`
-#'   (its name in `dates`), `tile`, `scene_id`, `epsg`,
-#'   `processing_baseline` and one unsigned image URL per band in
-#'   `sentinel_bands`.
+#'   (its name in `dates`), `tile`, `scene_id`, `epsg` and one unsigned image
+#'   URL per band in `sentinel_bands`.
 find_sentinel_scenes <- function(out, ponds_file, dates) {
   ponds <- sf::st_read(ponds_file, quiet = TRUE)
   bbox <- sf::st_bbox(sf::st_transform(ponds, 4326))
@@ -56,8 +56,7 @@ find_sentinel_scenes <- function(out, ponds_file, dates) {
         limit = 100
       ) |>
       httr2::req_perform()
-    # Footprints from the GeoJSON; properties and image links from the JSON,
-    # where nested names like `s2:mgrs_tile` keep their spelling.
+    # Footprints from the GeoJSON; properties and image links from the JSON
     footprints <- sf::st_read(httr2::resp_body_string(response), quiet = TRUE)
     items <- httr2::resp_body_json(response, simplifyVector = TRUE)
     if ("next" %in% items$links$rel) {
@@ -69,9 +68,6 @@ find_sentinel_scenes <- function(out, ponds_file, dates) {
       date = name,
       tile = features$properties$`s2:mgrs_tile`,
       epsg = features$properties$`proj:epsg`,
-      processing_baseline = as.numeric(
-        features$properties$`s2:processing_baseline`
-      ),
       B02 = features$assets$B02$href,
       B03 = features$assets$B03$href,
       B04 = features$assets$B04$href,
@@ -84,21 +80,11 @@ find_sentinel_scenes <- function(out, ponds_file, dates) {
   }) |>
     dplyr::bind_rows()
 
-  on_ponds <- lengths(sf::st_intersects(
-    sf::st_transform(scenes, 26910),
-    ponds
-  )) >
-    0
-  scenes <- dplyr::filter(scenes, on_ponds)
+  scenes <- sf::st_filter(scenes, sf::st_transform(ponds, sf::st_crs(scenes)))
   stopifnot(
     "more than one scene per tile and date" = !any(duplicated(
       paste(scenes$date, scenes$tile)
-    )),
-    # Baseline 04.00 and later store reflectance with an offset that
-    # write_sentinel_ndwi() removes.
-    "a scene predates processing baseline 04.00" = all(
-      scenes$processing_baseline >= 4
-    )
+    ))
   )
   logger::log_info(
     "{nrow(scenes)} Sentinel-2 scenes cover the ponds: ",
@@ -107,37 +93,50 @@ find_sentinel_scenes <- function(out, ponds_file, dates) {
   write_gpkg(scenes, out)
 }
 
-#' Download the ponds' extent of each Sentinel-2 scene, if not already present
+#' Find and download Sentinel-2 scenes that overlap ponds.
+#' Build a VRT mosaic per date and band and a 4-band GeoTIFF per scene for
+#' OmniWaterMask.
+#'
+#' @param ponds_file Path to the filtered ponds GeoPackage (EPSG:26910).
+#' @param dates Named character vector of dates, "YYYY-MM-DD".
+#' @return Paths of the scene list (`scenes.gpkg`), the band GeoTIFFs, the
+#'   VRTs and the 4-band GeoTIFFs, all in `sentinel_dir`.
+download_sentinel_scenes <- function(ponds_file, dates) {
+  dir.create(sentinel_dir, recursive = TRUE, showWarnings = FALSE)
+  scenes_file <- find_sentinel_scenes(
+    file.path(sentinel_dir, "scenes.gpkg"),
+    ponds_file,
+    dates
+  )
+  scenes <- sf::st_read(scenes_file, quiet = TRUE)
+  bands <- download_sentinel_bands(scenes, ponds_file)
+  vrts <- build_sentinel_vrts(scenes, bands)
+  stacks <- build_sentinel_stacks(scenes)
+  c(scenes_file, bands, vrts, stacks)
+}
+
+#' Download the band data matching pond extents.
 #'
 #' Read only the extent of the ponds in each scene's footprint, plus 20 m
-#' (one SCL pixel) so edge pixels stay whole, from the remote
-#' cloud-optimized GeoTIFFs. Keep each scene's grid and CRS. Reading is free
-#' with a SAS token from the Planetary Computer token API; no account is
-#' needed.
-#'
+#' (one SCL pixel) so edge pixels stay whole.
 #' Skip files already downloaded, so a rerun continues after a failure.
-#' Then build a VRT mosaic per date and band over the scenes, and one 4-band
-#' GeoTIFF per scene for OmniWaterMask.
 #'
-#' @param scenes_file Path to the GeoPackage from [find_sentinel_scenes()].
+#' @param scenes `sf` scene list from [find_sentinel_scenes()].
 #' @param ponds_file Path to the filtered ponds GeoPackage (EPSG:26910).
-#' @param dir Directory for the GeoTIFFs, named `<scene_id>_<band>.tif`;
-#'   the VRTs, named `<date>_<band>.vrt` with the date's name from
-#'   `find_sentinel_scenes()` (for example `rainy_B03.vrt`); and the 4-band
-#'   GeoTIFFs, named `<date>_<tile>_rgbn.tif` (for example
-#'   `rainy_10SEG_rgbn.tif`).
-#' @return Paths of the GeoTIFFs, the VRTs and the 4-band GeoTIFFs.
-download_sentinel_scenes <- function(scenes_file, ponds_file, dir) {
-  scenes <- sf::st_read(scenes_file, quiet = TRUE)
+#' @return Paths of the GeoTIFFs in `sentinel_dir`, one per scene and band in
+#'   `sentinel_bands`, named `<scene_id>_<band>.tif`.
+download_sentinel_bands <- function(scenes, ponds_file) {
   ponds <- sf::st_read(ponds_file, quiet = TRUE)
-  dir.create(dir, recursive = TRUE, showWarnings = FALSE)
   # One row per scene and band.
   files <- expand.grid(
     band = sentinel_bands,
     scene_id = scenes$scene_id,
     stringsAsFactors = FALSE
   )
-  paths <- file.path(dir, sprintf("%s_%s.tif", files$scene_id, files$band))
+  paths <- file.path(
+    sentinel_dir,
+    sprintf("%s_%s.tif", files$scene_id, files$band)
+  )
   needed <- !file.exists(paths)
   logger::log_info(
     "{sum(needed)} of {length(paths)} Sentinel-2 files needed ",
@@ -178,18 +177,27 @@ download_sentinel_scenes <- function(scenes_file, ponds_file, dir) {
     )
     file.rename(part, paths[[i]])
   }
-  logger::log_info("{length(paths)} Sentinel-2 files in {dir}")
+  logger::log_info("{length(paths)} Sentinel-2 files in {sentinel_dir}")
+  paths
+}
 
+#' Build a VRT mosaic per date and band over the Sentinel-2 scenes
+#'
+#' @param scenes `sf` scene list from [find_sentinel_scenes()].
+#' @param bands Paths of the GeoTIFFs from [download_sentinel_bands()].
+#' @return Paths of the VRTs in `sentinel_dir`, named `<date>_<band>.vrt`
+#'   with the date's name (for example `rainy_B03.vrt`).
+build_sentinel_vrts <- function(scenes, bands) {
   # One row per date and band.
   mosaics <- expand.grid(
     band = sentinel_bands,
     date = unique(scenes$date),
     stringsAsFactors = FALSE
   )
-  vrts <- purrr::pmap_chr(mosaics, \(band, date) {
+  purrr::map2_chr(mosaics$band, mosaics$date, \(band, date) {
     ids <- scenes$scene_id[scenes$date == date]
-    sources <- paths[basename(paths) %in% sprintf("%s_%s.tif", ids, band)]
-    out <- file.path(dir, sprintf("%s_%s.vrt", date, band))
+    sources <- bands[basename(bands) %in% sprintf("%s_%s.tif", ids, band)]
+    out <- file.path(sentinel_dir, sprintf("%s_%s.vrt", date, band))
     sf::gdal_utils(
       "buildvrt",
       source = sources,
@@ -199,55 +207,61 @@ download_sentinel_scenes <- function(scenes_file, ponds_file, dir) {
     logger::log_info("Built {out} over {length(sources)} scenes")
     out
   })
-
-  # One 4-band GeoTIFF per scene for OmniWaterMask, in the band order
-  # tools/owm.py passes: red, green, blue, NIR.
-  stacks <- purrr::pmap_chr(
-    sf::st_drop_geometry(scenes)[c("scene_id", "date", "tile")],
-    \(scene_id, date, tile) {
-      bands <- file.path(
-        dir,
-        sprintf("%s_%s.tif", scene_id, c("B04", "B03", "B02", "B08"))
-      )
-      stack <- tempfile(fileext = ".vrt")
-      sf::gdal_utils(
-        "buildvrt",
-        source = bands,
-        destination = stack,
-        options = "-separate"
-      )
-      out <- file.path(dir, sprintf("%s_%s_rgbn.tif", date, tile))
-      sf::gdal_utils(
-        "translate",
-        source = stack,
-        destination = out,
-        options = c("-co", "COMPRESS=DEFLATE")
-      )
-      logger::log_info("Wrote {out}")
-      out
-    }
-  )
-  c(paths, vrts, stacks)
 }
 
-#' Write each pond's Sentinel-2 NDWI on each date, and its seasonality
+#' Write one 4-band GeoTIFF per Sentinel-2 scene for use with OmniWaterMask.
 #'
-#' Compute NDWI (green - NIR) / (green + NIR) per 10 m pixel, after removing
-#' the reflectance offset of processing baseline 04.00 and later (Level-2A
-#' values are reflectance × 10000 + 1000). Set pixels the scene
-#' classification marks as cloud shadow (3), cloud (8, 9) or thin cirrus
-#' (10) to NA.
+#' Stack the scene's band GeoTIFFs in the band order tools/owm.py passes:
+#' red (B04), green (B03), blue (B02), NIR (B08).
+#'
+#' @param scenes `sf` scene list from [find_sentinel_scenes()].
+#' @return Paths of the 4-band GeoTIFFs in `sentinel_dir`, named
+#'   `<date>_<tile>_rgbn.tif` (for example `rainy_10SEG_rgbn.tif`).
+build_sentinel_stacks <- function(scenes) {
+  stacks <- file.path(
+    sentinel_dir,
+    sprintf("%s_%s_rgbn.tif", scenes$date, scenes$tile)
+  )
+  for (i in seq_len(nrow(scenes))) {
+    bands <- file.path(
+      sentinel_dir,
+      sprintf("%s_%s.tif", scenes$scene_id[[i]], c("B04", "B03", "B02", "B08"))
+    )
+    stack <- tempfile(fileext = ".vrt")
+    sf::gdal_utils(
+      "buildvrt",
+      source = bands,
+      destination = stack,
+      options = "-separate"
+    )
+    sf::gdal_utils(
+      "translate",
+      source = stack,
+      destination = stacks[[i]],
+      options = c("-co", "COMPRESS=DEFLATE")
+    )
+    logger::log_info("Wrote {stacks[[i]]}")
+  }
+  stacks
+}
+
+#' Calculate NDWI on each date and classify seasonality.
+#'
+#' Compute NDWI (green - NIR) / (green + NIR) per 10 m pixel. Remove
+#' the reflectance offset of processing baseline 04.00 and later. Set pixels to NA
+#' if marked by scene classification as cloud shadow (3), cloud (8, 9) or thin
+#' cirrus (10).
 #' https://sentinels.copernicus.eu/web/sentinel/-/copernicus-sentinel-2-major-products-upgrade-upcoming
 #'
-#' Take each pond's value from the one pixel under its representative
-#' point (`sf::st_point_on_surface()`, the point `pond_id` comes from),
-#' which always lies inside the pond, so pixels along the pond's edge, which
-#' mix water and land, don't count.
+#' Calculate NDWI from the pixel under a pond's representative point.
+#' Pixels along the pond's edge are likely to mix water and land.
 #'
-#' A pond has water on a date when its NDWI is `min_water_ndwi` or more:
-#' "perennial" with water in the rainy and dry seasons, "seasonal" in the
-#' rainy season only, "dry season only", "no water" on neither date, and
-#' "unknown" when clouds cover its point on either date.
+#' A pond has water if its NDWI is at least `min_water_ndwi`. Classify ponds as:
+#'   - perennial: water in the rainy and dry seasons
+#'   - seasonal: water in the rainy season only
+#'   - dry season only: water in the dry season only (likely noise)
+#'   - no water: no water in either season
+#'   - unknown: when clouds cover its point on either date
 #'
 #' @param out Path for the output CSV.
 #' @param ponds_file Path to the filtered ponds GeoPackage, with `pond_id`
@@ -255,26 +269,28 @@ download_sentinel_scenes <- function(scenes_file, ponds_file, dir) {
 #' @param files Paths from [download_sentinel_scenes()]; uses the VRTs.
 #' @param dates Named character vector of dates, named `rainy` and
 #'   `dry` (season); the names match the VRTs.
-#' @param min_water_ndwi Smallest NDWI that counts as water.
 #' @return `out`. Writes one row per pond: `pond_id`, `area_m2`,
 #'   `ndwi_rainy` and `ndwi_dry` (NA when clouds cover the pond's point),
 #'   and `seasonality`.
-write_sentinel_ndwi <- function(out, ponds_file, files, dates, min_water_ndwi) {
+write_sentinel_ndwi <- function(out, ponds_file, files, dates) {
   ponds <- sf::st_read(ponds_file, quiet = TRUE)
   points <- sf::st_point_on_surface(sf::st_geometry(ponds))
   values <- purrr::map(names(dates), \(date) {
-    vrts <- stats::setNames(
-      files[match(
-        sprintf("%s_%s.vrt", date, sentinel_bands),
-        basename(files)
-      )],
-      sentinel_bands
-    )
-    green <- terra::rast(vrts[["B03"]]) - 1000
-    nir <- terra::rast(vrts[["B08"]]) - 1000
+    # Level-2A stores reflectance x 10000 + 1000 (processing baseline 04.00
+    # and later); subtract the 1000 offset.
+    green <- terra::rast(
+      stringr::str_subset(files, sprintf("/%s_B03\\.vrt$", date))
+    ) -
+      1000
+    nir <- terra::rast(
+      stringr::str_subset(files, sprintf("/%s_B08\\.vrt$", date))
+    ) -
+      1000
     # Cloud shadow (3), cloud (8, 9) and thin cirrus (10) become NA, then
     # mask() sets NDWI to NA wherever the scene classification is NA.
-    clear <- terra::rast(vrts[["SCL"]]) |>
+    clear <- terra::rast(
+      stringr::str_subset(files, sprintf("/%s_SCL\\.vrt$", date))
+    ) |>
       terra::subst(c(3, 8, 9, 10), NA) |>
       terra::resample(green, method = "near")
     ndwi <- terra::mask((green - nir) / (green + nir), clear)
@@ -308,37 +324,35 @@ write_sentinel_ndwi <- function(out, ponds_file, files, dates, min_water_ndwi) {
   write_csv(ndwi, out)
 }
 
-#' Write a scatter of pond area against Sentinel-2 NDWI on each date
+#' Write a scatter plot of pond area against Sentinel-2 NDWI on each date.
 #'
 #' One dot per pond and date, colored by date, with a pond's dots joined by
-#' a line, so a pond whose NDWI drops from one date to the next stands out.
-#' The chart holds a title but no caption, so the writeup supplies the
-#' caption.
+#' a line. A pond whose NDWI drops from one date to the next stands out.
 #'
-#' Text for the writeup:
-#'   - Caption: Sentinel-2 NDWI at a point inside each filtered pond in the
-#'     rainy season (2026-03-24) and at the end of the dry season
-#'     (2026-10-15).
+#' Caption: Sentinel-2 NDWI at a point inside each filtered pond in the
+#' rainy season (3/24/2026) and dry season (10/15/2026).
 #'
 #' @param out Path for the PNG.
 #' @param ndwi_file Path to the CSV from [write_sentinel_ndwi()].
 #' @param dates Named character vector of dates, in the order to show them.
-#' @param min_water_ndwi Smallest NDWI that counts as water, drawn as a
-#'   dashed line.
-#' @return `out`.
-write_sentinel_chart <- function(out, ndwi_file, dates, min_water_ndwi) {
-  ndwi <- read.csv(ndwi_file)
-  points <- purrr::map(names(dates), \(date) {
-    data.frame(
-      pond_id = ndwi$pond_id,
-      area_m2 = ndwi$area_m2,
-      date = dates[[date]],
-      ndwi = ndwi[[paste0("ndwi_", date)]]
+#' @return `out`. Draws `min_water_ndwi` as a dashed line.
+write_sentinel_chart <- function(out, ndwi_file, dates) {
+  # One row per pond and date.
+  points <- readr::read_csv(ndwi_file, show_col_types = FALSE) |>
+    tidyr::pivot_longer(
+      tidyr::starts_with("ndwi_"),
+      names_to = "season",
+      names_prefix = "ndwi_",
+      values_to = "ndwi",
+      values_drop_na = TRUE
+    ) |>
+    dplyr::mutate(
+      date = factor(
+        dates[season],
+        dates,
+        labels = format_display_date(dates)
+      )
     )
-  }) |>
-    dplyr::bind_rows() |>
-    dplyr::filter(!is.na(ndwi)) |>
-    dplyr::mutate(date = factor(date, dates))
   plot <- ggplot2::ggplot(
     points,
     ggplot2::aes(x = .data$area_m2, y = .data$ndwi)
@@ -374,7 +388,7 @@ write_sentinel_chart <- function(out, ndwi_file, dates, min_water_ndwi) {
     ggplot2::labs(
       title = "Sentinel-2 NDWI by pond area",
       x = "Pond area (m², log scale)",
-      y = "NDWI at pond point (−1 to 1)"
+      y = "NDWI at pond point (-1 to 1)"
     ) +
     chart_theme() +
     ggplot2::theme(legend.position = "top")
@@ -408,49 +422,53 @@ build_sentinel_owm_both <- function(out, rainy_file, dry_file) {
   write_gpkg(both, out)
 }
 
-#' Write a scatter of area against Sentinel-2 NDWI for each season's
-#' OmniWaterMask water areas, on that season's date
+#' Write a scatter plot of area against Sentinel-2 NDWI for each season's
+#' OmniWaterMask water areas.
 #'
 #' One dot per area, colored by season: rainy-season areas at their
-#' rainy-season NDWI, dry-season areas at their dry-season NDWI. The two
-#' seasons' areas are separate features, so no line joins them. The chart
-#' holds a title but no caption, so the writeup supplies the caption.
+#' rainy-season NDWI, dry-season areas at their dry-season NDWI.
 #'
-#' Text for the writeup:
-#'   - Caption: Sentinel-2 NDWI at a point inside each OmniWaterMask water
-#'     area of 300 m² or more on farm and grazing land, found in the rainy
-#'     season (2026-03-24) and at the end of the dry season (2026-10-15).
+#' Caption: Sentinel-2 NDWI at a point inside each OmniWaterMask water
+#' area of 300 m² or more on farm and grazing land, found in the rainy
+#' season (3/24/2026) and the dry season (10/15/2026).
 #'
 #' @param out Path for the PNG.
 #' @param rainy_ndwi_file,dry_ndwi_file Paths to the CSVs from
 #'   [write_sentinel_ndwi()] for each season's areas.
 #' @param dates Named character vector of dates, named `rainy` and `dry`.
-#' @param min_water_ndwi Smallest NDWI that counts as water, drawn as a
-#'   dashed line.
-#' @return `out`.
+#' @return `out`. Draws `min_water_ndwi` as a dashed line.
 write_sentinel_owm_chart <- function(
   out,
   rainy_ndwi_file,
   dry_ndwi_file,
-  dates,
-  min_water_ndwi
+  dates
 ) {
-  rainy <- read.csv(rainy_ndwi_file)
-  dry <- read.csv(dry_ndwi_file)
+  # One row per area, at the NDWI of the season it was found in.
   areas <- dplyr::bind_rows(
-    data.frame(
-      area_m2 = rainy$area_m2,
-      ndwi = rainy$ndwi_rainy,
-      date = dates[["rainy"]]
+    dplyr::mutate(
+      readr::read_csv(rainy_ndwi_file, show_col_types = FALSE),
+      found = "rainy"
     ),
-    data.frame(
-      area_m2 = dry$area_m2,
-      ndwi = dry$ndwi_dry,
-      date = dates[["dry"]]
+    dplyr::mutate(
+      readr::read_csv(dry_ndwi_file, show_col_types = FALSE),
+      found = "dry"
     )
   ) |>
-    dplyr::filter(!is.na(ndwi)) |>
-    dplyr::mutate(date = factor(date, dates))
+    tidyr::pivot_longer(
+      tidyr::starts_with("ndwi_"),
+      names_to = "season",
+      names_prefix = "ndwi_",
+      values_to = "ndwi",
+      values_drop_na = TRUE
+    ) |>
+    dplyr::filter(season == found) |>
+    dplyr::mutate(
+      date = factor(
+        dates[season],
+        dates,
+        labels = format_display_date(dates)
+      )
+    )
   plot <- ggplot2::ggplot(
     areas,
     ggplot2::aes(x = .data$area_m2, y = .data$ndwi, color = .data$date)
@@ -476,7 +494,7 @@ write_sentinel_owm_chart <- function(
     ggplot2::labs(
       title = "Sentinel-2 NDWI of OmniWaterMask water areas",
       x = "Water area (m², log scale)",
-      y = "NDWI at area point (−1 to 1)"
+      y = "NDWI at area point (-1 to 1)"
     ) +
     chart_theme() +
     ggplot2::theme(legend.position = "top")
@@ -484,7 +502,7 @@ write_sentinel_owm_chart <- function(
 }
 
 #' Count the filtered ponds that overlap Sentinel-2 OmniWaterMask water, by
-#' pond size
+#' pond size.
 #'
 #' A pond overlaps when it intersects a water area of that season. Sentinel-2
 #' pixels are 10 m, so small ponds rarely hold a water area of their own.
@@ -501,29 +519,22 @@ write_sentinel_overlap <- function(out, ponds_file, rainy_file, dry_file) {
   dry <- sf::st_read(dry_file, quiet = TRUE)
   ponds <- ponds |>
     dplyr::mutate(
-      pond_area = cut(area_m2, pond_size_breaks, labels = pond_size_labels),
+      pond_area = as.character(
+        cut(area_m2, pond_size_breaks, labels = pond_size_labels)
+      ),
       overlapped_rainy = lengths(sf::st_intersects(ponds, rainy)) > 0,
       overlapped_dry = lengths(sf::st_intersects(ponds, dry)) > 0
     ) |>
     sf::st_drop_geometry()
-  by_size <- ponds |>
+  # Each pond once in its size band and once in "all".
+  overlap <- dplyr::bind_rows(ponds, dplyr::mutate(ponds, pond_area = "all")) |>
     dplyr::summarise(
       ponds = dplyr::n(),
       overlapped_rainy = sum(overlapped_rainy),
       overlapped_dry = sum(overlapped_dry),
       .by = pond_area
     ) |>
-    dplyr::arrange(pond_area) |>
-    dplyr::mutate(pond_area = as.character(pond_area))
-  overlap <- dplyr::bind_rows(
-    by_size,
-    data.frame(
-      pond_area = "all",
-      ponds = nrow(ponds),
-      overlapped_rainy = sum(ponds$overlapped_rainy),
-      overlapped_dry = sum(ponds$overlapped_dry)
-    )
-  )
+    dplyr::arrange(factor(pond_area, c(pond_size_labels, "all")))
   logger::log_info(
     "{sum(ponds$overlapped_rainy)} of {nrow(ponds)} ponds overlap rainy-season ",
     "Sentinel water, {sum(ponds$overlapped_dry)} dry-season"
@@ -531,7 +542,7 @@ write_sentinel_overlap <- function(out, ponds_file, rainy_file, dry_file) {
   write_csv(overlap, out)
 }
 
-#' Write the median Sentinel-2 NDWI of the filtered ponds by pond size
+#' Write the median Sentinel-2 NDWI of the filtered ponds by pond size.
 #'
 #' @param out Path for the output CSV.
 #' @param ndwi_file Path to the CSV from [write_sentinel_ndwi()] for the
@@ -539,33 +550,25 @@ write_sentinel_overlap <- function(out, ponds_file, rainy_file, dry_file) {
 #' @return `out`. Writes one row per size band, then "all": `pond_area`,
 #'   `ponds`, `median_ndwi_rainy` and `median_ndwi_dry`.
 write_sentinel_ndwi_by_size <- function(out, ndwi_file) {
-  ndwi <- read.csv(ndwi_file) |>
+  ndwi <- readr::read_csv(ndwi_file, show_col_types = FALSE) |>
     dplyr::mutate(
-      pond_area = cut(area_m2, pond_size_breaks, labels = pond_size_labels)
+      pond_area = as.character(
+        cut(area_m2, pond_size_breaks, labels = pond_size_labels)
+      )
     )
-  by_size <- ndwi |>
+  # Each pond once in its size band and once in "all".
+  medians <- dplyr::bind_rows(ndwi, dplyr::mutate(ndwi, pond_area = "all")) |>
     dplyr::summarise(
       ponds = dplyr::n(),
-      median_ndwi_rainy = median(ndwi_rainy, na.rm = TRUE),
-      median_ndwi_dry = median(ndwi_dry, na.rm = TRUE),
+      median_ndwi_rainy = round(median(ndwi_rainy, na.rm = TRUE), 2),
+      median_ndwi_dry = round(median(ndwi_dry, na.rm = TRUE), 2),
       .by = pond_area
     ) |>
-    dplyr::arrange(pond_area) |>
-    dplyr::mutate(pond_area = as.character(pond_area))
-  medians <- dplyr::bind_rows(
-    by_size,
-    data.frame(
-      pond_area = "all",
-      ponds = nrow(ndwi),
-      median_ndwi_rainy = median(ndwi$ndwi_rainy, na.rm = TRUE),
-      median_ndwi_dry = median(ndwi$ndwi_dry, na.rm = TRUE)
-    )
-  ) |>
-    dplyr::mutate(dplyr::across(dplyr::starts_with("median"), \(x) round(x, 2)))
+    dplyr::arrange(factor(pond_area, c(pond_size_labels, "all")))
   write_csv(medians, out)
 }
 
-#' Write a summary of each season's Sentinel-2 OmniWaterMask water areas
+#' Write a summary of each season's Sentinel-2 OmniWaterMask water areas.
 #'
 #' @param out Path for the output CSV.
 #' @param rainy_ndwi_file,dry_ndwi_file Paths to the CSVs from
@@ -575,59 +578,64 @@ write_sentinel_ndwi_by_size <- function(out, ndwi_file) {
 #'   number of areas in each class from [write_sentinel_ndwi()].
 write_sentinel_owm_seasons <- function(out, rainy_ndwi_file, dry_ndwi_file) {
   areas <- dplyr::bind_rows(
-    dplyr::mutate(read.csv(rainy_ndwi_file), season = "rainy"),
-    dplyr::mutate(read.csv(dry_ndwi_file), season = "dry")
+    dplyr::mutate(
+      readr::read_csv(rainy_ndwi_file, show_col_types = FALSE),
+      season = "rainy"
+    ),
+    dplyr::mutate(
+      readr::read_csv(dry_ndwi_file, show_col_types = FALSE),
+      season = "dry"
+    )
   )
-  seasons <- areas |>
+  medians <- areas |>
     dplyr::summarise(
       areas = dplyr::n(),
       median_ndwi_rainy = round(median(ndwi_rainy, na.rm = TRUE), 2),
       median_ndwi_dry = round(median(ndwi_dry, na.rm = TRUE), 2),
-      perennial = sum(seasonality == "perennial"),
-      seasonal = sum(seasonality == "seasonal"),
-      dry_season_only = sum(seasonality == "dry season only"),
-      no_water = sum(seasonality == "no water"),
-      unknown = sum(seasonality == "unknown"),
       .by = season
     )
-  write_csv(seasons, out)
+  # One column per class, in this order, including classes with no areas.
+  classes <- areas |>
+    dplyr::mutate(
+      seasonality = factor(
+        seasonality,
+        c("perennial", "seasonal", "dry season only", "no water", "unknown")
+      )
+    ) |>
+    dplyr::count(season, seasonality, .drop = FALSE) |>
+    tidyr::pivot_wider(names_from = seasonality, values_from = n) |>
+    dplyr::rename_with(\(name) stringr::str_replace_all(name, " ", "_"))
+  write_csv(dplyr::left_join(medians, classes, by = "season"), out)
 }
 
 #' Write a bar chart of the share of filtered ponds that hold Sentinel-2
-#' OmniWaterMask water, by pond size and season
+#' OmniWaterMask water, by pond size and season.
 #'
-#' Each bar is labeled with its count (for example "26 of 83"). The chart
-#' holds a title but no caption, so the writeup supplies the caption.
-#'
-#' Text for the writeup:
-#'   - Caption: share of the filtered ponds that overlap a Sentinel-2
-#'     OmniWaterMask water area of 300 m² or more, in the rainy season
-#'     (2026-03-24) and at the end of the dry season (2026-10-15).
+#' Caption: share of the filtered ponds that overlap a Sentinel-2
+#' OmniWaterMask water area of 300 m² or more, in the rainy season
+#' (3/24/2026) and the dry season (10/15/2026).
 #'
 #' @param out Path for the PNG.
 #' @param overlap_file Path to the CSV from [write_sentinel_overlap()].
 #' @param dates Named character vector of dates, named `rainy` and `dry`.
 #' @return `out`.
 write_sentinel_detection_chart <- function(out, overlap_file, dates) {
-  overlap <- read.csv(overlap_file) |>
-    dplyr::filter(pond_area != "all")
-  bars <- dplyr::bind_rows(
-    data.frame(
-      pond_area = overlap$pond_area,
-      ponds = overlap$ponds,
-      overlapped = overlap$overlapped_rainy,
-      date = dates[["rainy"]]
-    ),
-    data.frame(
-      pond_area = overlap$pond_area,
-      ponds = overlap$ponds,
-      overlapped = overlap$overlapped_dry,
-      date = dates[["dry"]]
-    )
-  ) |>
+  # One row per size band and season.
+  bars <- readr::read_csv(overlap_file, show_col_types = FALSE) |>
+    dplyr::filter(pond_area != "all") |>
+    tidyr::pivot_longer(
+      tidyr::starts_with("overlapped_"),
+      names_to = "season",
+      names_prefix = "overlapped_",
+      values_to = "overlapped"
+    ) |>
     dplyr::mutate(
       pond_area = factor(pond_area, pond_size_labels),
-      date = factor(date, dates),
+      date = factor(
+        dates[season],
+        dates,
+        labels = format_display_date(dates)
+      ),
       share = overlapped / ponds,
       label = sprintf("%d of %d", overlapped, ponds)
     )
@@ -657,4 +665,125 @@ write_sentinel_detection_chart <- function(out, overlap_file, dates) {
     chart_theme() +
     ggplot2::theme(legend.position = "top")
   save_plot(plot, out, width = 7, height = 4.5)
+}
+
+#' Build each season's Sentinel-2 water areas.
+#'
+#' For each season, create polygons from OmniWaterMask masks on farm
+#' and grazing land. Keep those of `min_area` or more. Find areas that
+#' exist in both rainy and dry seasons.
+#'
+#' @param masks Paths of the masks from [build_water_masks()], named
+#'   `rainy_...` and `dry_...`.
+#' @param farmland_file Path to the coastal farmland GeoPackage.
+#' @param min_area Smallest area to keep, in square meters (m²).
+#' @return Paths of `sentinel_owm_rainy.gpkg`, `sentinel_owm_dry.gpkg` and
+#'   `sentinel_owm_both.gpkg` in data/derived.
+build_sentinel_water <- function(masks, farmland_file, min_area) {
+  rainy <- filter_farm_owm(
+    "data/derived/sentinel_owm_rainy.gpkg",
+    build_farm_owm(
+      tempfile(fileext = ".gpkg"),
+      stringr::str_subset(masks, "/rainy_"),
+      farmland_file
+    ),
+    min_area
+  )
+  dry <- filter_farm_owm(
+    "data/derived/sentinel_owm_dry.gpkg",
+    build_farm_owm(
+      tempfile(fileext = ".gpkg"),
+      stringr::str_subset(masks, "/dry_"),
+      farmland_file
+    ),
+    min_area
+  )
+  both <- build_sentinel_owm_both(
+    "data/derived/sentinel_owm_both.gpkg",
+    rainy,
+    dry
+  )
+  c(rainy, dry, both)
+}
+
+#' Calculate NDWI on the filtered ponds and OWM water areas.
+#'
+#' @param ponds_file Path to the filtered ponds GeoPackage.
+#' @param water_files Paths from [build_sentinel_water()].
+#' @param files Paths from [download_sentinel_scenes()]; uses the VRTs.
+#' @param dates Named character vector of dates, named `rainy` and `dry`.
+#' @return Paths of `sentinel_ndwi.csv` (filtered ponds),
+#'   `sentinel_owm_rainy_ndwi.csv` and `sentinel_owm_dry_ndwi.csv` in
+#'   data/derived, from [write_sentinel_ndwi()].
+write_sentinel_ndwi_files <- function(ponds_file, water_files, files, dates) {
+  c(
+    write_sentinel_ndwi(
+      "data/derived/sentinel_ndwi.csv",
+      ponds_file,
+      files,
+      dates
+    ),
+    write_sentinel_ndwi(
+      "data/derived/sentinel_owm_rainy_ndwi.csv",
+      stringr::str_subset(water_files, "/sentinel_owm_rainy\\.gpkg$"),
+      files,
+      dates
+    ),
+    write_sentinel_ndwi(
+      "data/derived/sentinel_owm_dry_ndwi.csv",
+      stringr::str_subset(water_files, "/sentinel_owm_dry\\.gpkg$"),
+      files,
+      dates
+    )
+  )
+}
+
+#' Write the Sentinel-2 tables and charts.
+#'
+#' @param ndwi_files Paths from [write_sentinel_ndwi_files()].
+#' @param ponds_file Path to the filtered ponds GeoPackage.
+#' @param water_files Paths from [build_sentinel_water()].
+#' @param dates Named character vector of dates, named `rainy` and `dry`.
+#' @return Paths of the tables (data/derived) and charts (data/figures).
+write_sentinel_report <- function(ndwi_files, ponds_file, water_files, dates) {
+  ponds_ndwi <- stringr::str_subset(ndwi_files, "/sentinel_ndwi\\.csv$")
+  rainy_ndwi <- stringr::str_subset(
+    ndwi_files,
+    "/sentinel_owm_rainy_ndwi\\.csv$"
+  )
+  dry_ndwi <- stringr::str_subset(ndwi_files, "/sentinel_owm_dry_ndwi\\.csv$")
+  overlap <- write_sentinel_overlap(
+    "data/derived/sentinel_owm_overlap.csv",
+    ponds_file,
+    stringr::str_subset(water_files, "/sentinel_owm_rainy\\.gpkg$"),
+    stringr::str_subset(water_files, "/sentinel_owm_dry\\.gpkg$")
+  )
+  c(
+    write_sentinel_chart(
+      "data/figures/sentinel_ndwi_area.png",
+      ponds_ndwi,
+      dates
+    ),
+    write_sentinel_ndwi_by_size(
+      "data/derived/sentinel_ndwi_by_size.csv",
+      ponds_ndwi
+    ),
+    write_sentinel_owm_chart(
+      "data/figures/sentinel_owm_ndwi_area.png",
+      rainy_ndwi,
+      dry_ndwi,
+      dates
+    ),
+    write_sentinel_owm_seasons(
+      "data/derived/sentinel_owm_seasons.csv",
+      rainy_ndwi,
+      dry_ndwi
+    ),
+    overlap,
+    write_sentinel_detection_chart(
+      "data/figures/sentinel_detection_by_size.png",
+      overlap,
+      dates
+    )
+  )
 }

@@ -38,14 +38,14 @@ write_gpkg <- function(x, path) {
   path
 }
 
-#' Write a data frame to a CSV file, without row names
+#' Write a data frame to a CSV file
 #'
 #' @param x Data frame.
 #' @param path Path for the CSV file.
 #' @return `path`.
 write_csv <- function(x, path) {
   dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
-  write.csv(x, path, row.names = FALSE)
+  readr::write_csv(x, path)
   logger::log_info("Wrote {path}")
   path
 }

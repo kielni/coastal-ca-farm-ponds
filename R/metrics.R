@@ -167,8 +167,14 @@ build_pond_candidates <- function(
     dplyr::slice_max(area_m2, by = pond, n = 1, with_ties = FALSE) |>
     dplyr::select(pond, pond_id, source, sources, geometry_source, outlines)
   metrics <- dplyr::bind_rows(
-    dplyr::mutate(read.csv(nwi_metrics_file), source = "NWI"),
-    dplyr::mutate(read.csv(owm_metrics_file), source = "OWM")
+    dplyr::mutate(
+      readr::read_csv(nwi_metrics_file, show_col_types = FALSE),
+      source = "NWI"
+    ),
+    dplyr::mutate(
+      readr::read_csv(owm_metrics_file, show_col_types = FALSE),
+      source = "OWM"
+    )
   ) |>
     dplyr::select(-area_m2)
   candidates <- kept |>
@@ -268,8 +274,14 @@ write_charts <- function(
   opening_radius
 ) {
   values <- dplyr::bind_rows(
-    dplyr::mutate(read.csv(nwi_metrics_file), source = "NWI"),
-    dplyr::mutate(read.csv(owm_metrics_file), source = "OWM")
+    dplyr::mutate(
+      readr::read_csv(nwi_metrics_file, show_col_types = FALSE),
+      source = "NWI"
+    ),
+    dplyr::mutate(
+      readr::read_csv(owm_metrics_file, show_col_types = FALSE),
+      source = "OWM"
+    )
   ) |>
     dplyr::mutate(source = factor(source, metric_sources))
 

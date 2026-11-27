@@ -36,6 +36,9 @@ __all__ = [
     "POND_ID_LABEL",
     "POND_NWI_ONLY",
     "POND_OWM_ONLY",
+    "SENTINEL_FILTERED_POND",
+    "SENTINEL_WATER_DRY",
+    "SENTINEL_WATER_RAINY",
     "SHARE_AFTER_OPENING_25",
     "SHARE_AFTER_OPENING_50",
     "SHARE_AFTER_OPENING_75",
@@ -121,3 +124,10 @@ BOX_OWM = Color.from_hex("#ffff33")
 POND_ID_LABEL = WHITE
 # Light gray, semi-transparent, over land that isn't farm or grazing land.
 NON_FARMLAND_SHADE = Color.from_hex("#d9d9d9", alpha=170)
+# Sentinel-2 pixel-scale detail maps (layers/sentinel.py): outlines over
+# Sentinel-2 and NAIP imagery in the same bright hues as the pond boxes:
+# yellow for the filtered ponds, cyan for rainy-season Sentinel water,
+# orange for dry-season Sentinel water.
+SENTINEL_FILTERED_POND = Color.from_hex("#ffff33")
+SENTINEL_WATER_RAINY = Color.from_hex("#00ffff")
+SENTINEL_WATER_DRY = Color.from_hex("#ff7f00")
