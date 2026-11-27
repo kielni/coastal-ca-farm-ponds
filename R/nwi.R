@@ -94,7 +94,7 @@ download_nwi_projects <- function(out, bbox) {
 #' Keeps the most recent year.
 #'
 #' @param out Path for the output CSV.
-#' @param ponds_file Path to pond_candidates_filtered.gpkg
+#' @param ponds_file Path to pond_metrics.gpkg
 #'   ([filter_pond_candidates()]).
 #' @param wetlands_file Path to farm_wetlands.gpkg: NWI ponds and lakes on
 #'   farm and grazing land.

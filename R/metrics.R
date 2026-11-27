@@ -274,7 +274,7 @@ write_charts <- function(
     dplyr::mutate(source = factor(source, metric_sources))
 
   elongation_chart <- write_metric_strip(
-    "docs/metric_strip_elongation.png",
+    "data/figures/metric_strip_elongation.png",
     values,
     "elongation",
     title = "Elongation",
@@ -289,7 +289,7 @@ write_charts <- function(
     threshold = max_elongation
   )
   share_chart <- write_metric_strip(
-    "docs/metric_strip_share_after_opening.png",
+    "data/figures/metric_strip_share_after_opening.png",
     values,
     "share_after_opening",
     title = sprintf("Share left after %s m opening", opening_radius),
@@ -299,7 +299,7 @@ write_charts <- function(
     threshold_label = scales::percent(min_share_after_opening)
   )
   ndwi_chart <- write_metric_strip(
-    "docs/metric_strip_mean_ndwi.png",
+    "data/figures/metric_strip_mean_ndwi.png",
     values,
     "mean_ndwi",
     title = "Mean NDWI",
@@ -308,7 +308,7 @@ write_charts <- function(
     threshold = min_ndwi
   )
   area_chart <- write_metric_strip(
-    "docs/metric_strip_area_m2.png",
+    "data/figures/metric_strip_area_m2.png",
     values,
     "area_m2",
     title = "Pond area",
@@ -341,10 +341,10 @@ write_charts <- function(
     "{min_share_after_opening} keeps {counts$share_after_opening_kept}, ",
     "all three keep {counts$rule_kept}"
   )
-  counts_file <- write_csv(counts, "docs/threshold_counts.csv")
+  counts_file <- write_csv(counts, "data/derived/threshold_counts.csv")
 
   agreement_chart <- write_area_agreement(
-    "docs/area_agreement.png",
+    "data/figures/area_agreement.png",
     candidates_file,
     max_elongation,
     min_ndwi,
