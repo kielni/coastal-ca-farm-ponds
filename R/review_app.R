@@ -1,46 +1,46 @@
-# Shiny app to rate the review sample as pond, not pond or unclear.
-# Run with `make review`; the review_files target writes the sample and images.
+# Shiny app to rate the review candidates as pond, not pond or unclear.
+# Run with `make review`; the review_files target writes the candidates and
+# images.
 
-# Review sample and images, from the review_files target
+# Review candidates and images, from the review_files target
 review_dir <- "data/derived/review"
 # One row per rating: pond_id, rating, time; the latest rating of a pond wins
 ratings_path <- "data/pond_ratings.csv"
 
 #' Run the review app.
 #'
-#' Read the review sample and the ratings, drop rated ponds and shuffle
-#' the rest. Each rating is appended to `ratings_path` at once.
+#' Read the review candidates and the ratings, drop rated ponds and shuffle
+#' the rest. Each rating is appended to `ratings_path` at once. Keys P, N,
+#' U and Enter rate pond, not pond, unclear and go to the next pond
+#' (app/review.js).
 #'
 #' @param min_area Minimum pond area, in square meters (m²); the area bar's
 #'   low end.
-#' @param min_share_after_opening Pond rule limit; the share bar's low end.
-#' @param max_elongation Pond rule limit; the elongation bar's high end.
 #' @return Called for its side effect: runs the app until stopped.
-run_review_app <- function(
-  min_area,
-  min_share_after_opening,
-  max_elongation
-) {
-  sample <- sf::st_read(
-    file.path(review_dir, "review_sample.gpkg"),
+run_review_app <- function(min_area) {
+  ponds <- sf::st_read(
+    file.path(review_dir, "review_ponds.gpkg"),
     quiet = TRUE
   ) |>
     sf::st_drop_geometry()
-  rated <- sample$pond_id %in% read_ratings()$pond_id
+  rated <- ponds$pond_id %in% read_ratings()$pond_id
   # Shuffle, so the group order doesn't bias ratings.
-  queue <- dplyr::slice_sample(sample[!rated, ], prop = 1)
+  queue <- dplyr::slice_sample(ponds[!rated, ], prop = 1)
+  # Share and elongation bars span the review candidates, since rejected
+  # candidates fall outside the thresholds.
   bars <- dplyr::tribble(
-    ~column               , ~label                    , ~low                    , ~high               , ~pond_end , ~log_scale , ~tick , ~accuracy ,
-    "area_m2"             , "Area (m²)"               , min_area                , max(sample$area_m2) , "none"    , TRUE       , NA    , 1         ,
-    "mean_ndwi"           , "Mean NDWI"               ,                      -1 ,                   1 , "high"    , FALSE      ,     0 , 0.01      ,
-    "share_after_opening" , "Share after 5 m opening" , min_share_after_opening ,                   1 , "high"    , FALSE      , NA    , 0.01      ,
-    "elongation"          , "Elongation"              ,                       1 , max_elongation      , "low"     , FALSE      , NA    , 0.1
+    ~column               , ~label                    , ~low                           , ~high                 , ~pond_end , ~log_scale , ~tick , ~accuracy ,
+    "area_m2"             , "Area (m²)"               , min_area                       , max(ponds$area_m2)    , "none"    , TRUE       , NA    , 1         ,
+    "mean_ndwi"           , "Mean NDWI"               ,                             -1 ,                     1 , "high"    , FALSE      ,     0 , 0.01      ,
+    "share_after_opening" , "Share after 5 m opening" , min(ponds$share_after_opening) ,                     1 , "high"    , FALSE      , NA    , 0.01      ,
+    "elongation"          , "Elongation"              ,                              1 , max(ponds$elongation) , "low"     , FALSE      , NA    , 0.1
   )
   shiny::addResourcePath("review", review_dir)
   app <- shiny::shinyApp(
     ui = shiny::fluidPage(
       shiny::includeCSS("app/review.css"),
-      shiny::uiOutput("pond"),
+      shiny::includeScript("app/review.js"),
+      shiny::uiOutput("pond_page"),
       shiny::div(
         class = "buttons",
         shiny::span(
@@ -54,7 +54,7 @@ run_review_app <- function(
       shiny::p(shiny::textOutput("progress"))
     ),
     server = \(input, output, session) {
-      review_server(input, output, queue, bars, sum(rated), nrow(sample))
+      review_server(input, output, queue, bars, sum(rated), nrow(ponds))
     }
   )
   shiny::runApp(app, launch.browser = TRUE)
@@ -63,14 +63,14 @@ run_review_app <- function(
 #' Serve the review app.
 #'
 #' @param input,output Shiny server arguments.
-#' @param queue Unrated sample ponds, in review order.
+#' @param queue Unrated review candidates, in review order.
 #' @param bars One row per number bar (see [number_bar()]).
-#' @param rated Number of sample ponds already rated.
-#' @param total Number of sample ponds.
+#' @param rated Number of review candidates already rated.
+#' @param total Number of review candidates.
 #' @return Nothing; registers outputs and observers.
 review_server <- function(input, output, queue, bars, rated, total) {
   state <- shiny::reactiveValues(i = 1, rated = rated, last = NULL)
-  output$pond <- shiny::renderUI(
+  output$pond_page <- shiny::renderUI(
     review_page(queue, state$i, bars, state$last)
   )
   output$progress <- shiny::renderText(
@@ -97,7 +97,7 @@ read_ratings <- function() {
 #' Append a rating for the current pond and move to the next one.
 #'
 #' @param state Shiny `reactiveValues` with `i`, `rated` and `last`.
-#' @param queue Unrated sample ponds, in review order.
+#' @param queue Unrated review candidates, in review order.
 #' @param rating "pond", "not_pond" or "unclear".
 #' @return Nothing; updates `state` and `ratings_path`.
 record_rating <- function(state, queue, rating) {
@@ -129,7 +129,7 @@ record_rating <- function(state, queue, rating) {
 
 #' Build the page for one pond: heading, number bars and images.
 #'
-#' @param queue Unrated sample ponds, in review order.
+#' @param queue Unrated review candidates, in review order.
 #' @param i Position of the current pond in `queue`.
 #' @param bars One row per number bar.
 #' @param last Message about the last rating, or `NULL`.

@@ -9,6 +9,7 @@ Imports:
     httr2,
     lintr,
     logger,
+    magick,
     overtureR,
     paws,
     processx,

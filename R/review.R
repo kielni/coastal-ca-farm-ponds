@@ -1,24 +1,4 @@
-# Create seeded random sample for visual review of filtered ponds.
-
-#' Draw the review sample from the filtered ponds.
-#'
-#' Draws 20 NWI-only, 20 OWM-only and 10 "both" ponds with `sample()`, so
-#' the target's seed fixes the sample.
-#'
-#' @param ponds `sf` filtered ponds, with `sources`.
-#' @return The sampled rows of `ponds`.
-pick_review_sample <- function(ponds) {
-  sizes <- c("NWI only" = 20, "OWM only" = 20, both = 10)
-  available <- table(ponds$sources)[names(sizes)]
-  logger::log_info(
-    "Review sample: {toString(paste(sizes, 'of', available, names(sizes)))}"
-  )
-  ponds |>
-    dplyr::filter(
-      dplyr::row_number() %in% sample(dplyr::n(), sizes[[sources[[1]]]]),
-      .by = sources
-    )
-}
+# Write the pond candidates and images for visual review, and count ratings.
 
 #' Write one review image of a NAIP crop.
 #'
@@ -71,7 +51,7 @@ write_view_png <- function(naip, bands, path, size, outline = NULL) {
 #' False color draws NIR, red and green as red, green and blue, so
 #' vegetation shows red and water dark.
 #'
-#' @param pond One row of the review sample, in EPSG:26910.
+#' @param pond One review candidate, in EPSG:26910.
 #' @param naip `SpatRaster` of the NAIP mosaic (EPSG:26910, 0.6 m).
 #' @param dir Parent directory for the pond's folder.
 #' @return Paths of the four images.
@@ -132,51 +112,94 @@ write_review_images <- function(pond, naip, dir) {
   )
 }
 
-#' Write the review sample and its images.
+#' Write files for use by review app.
 #'
-#' @param dir Directory for the sample file and the pond folders.
+#' Write images and metrics for every pond candidate with `share_after_opening` of
+#' `review_share_after_opening` or more.
+#'
+#' @param dir Directory for the candidates file and the pond folders.
+#' @param candidates_file Path to the pond candidates GeoPackage
+#'   ([build_pond_candidates()]), in EPSG:26910.
 #' @param ponds_file Path to the filtered ponds GeoPackage
-#'   ([filter_pond_candidates()]), in EPSG:26910.
+#'   ([filter_pond_candidates()]), for `kept`.
 #' @param naip_vrt_file Path to the NAIP VRT mosaic.
-#' @return Paths of `<dir>/review_sample.gpkg` (one point per sampled pond,
-#'   with `pond_id`, `sources`, `area_m2`, `mean_ndwi`,
+#' @param review_share_after_opening Smallest `share_after_opening` to
+#'   review.
+#' @return Paths of `<dir>/review_ponds.gpkg` (one point per candidate, with
+#'   `pond_id`, `sources`, `kept`, `area_m2`, `mean_ndwi`,
 #'   `share_after_opening` and `elongation`) and the images.
-write_review_files <- function(dir, ponds_file, naip_vrt_file) {
-  sample <- sf::st_read(ponds_file, quiet = TRUE) |>
-    pick_review_sample() |>
+write_review_files <- function(
+  dir,
+  candidates_file,
+  ponds_file,
+  naip_vrt_file,
+  review_share_after_opening
+) {
+  kept_ids <- sf::st_read(ponds_file, quiet = TRUE)$pond_id
+  candidates <- sf::st_read(candidates_file, quiet = TRUE)
+  ponds <- candidates |>
+    dplyr::filter(share_after_opening >= review_share_after_opening) |>
+    dplyr::mutate(kept = pond_id %in% kept_ids) |>
     dplyr::select(
       pond_id,
       sources,
+      kept,
       area_m2,
       mean_ndwi,
       share_after_opening,
       elongation
     )
+  logger::log_info(
+    "{nrow(ponds)} review candidates: {sum(ponds$kept)} kept, ",
+    "{sum(!ponds$kept)} rejected by the thresholds; ",
+    "{nrow(candidates) - nrow(ponds)} with share after opening under ",
+    "{review_share_after_opening} left out"
+  )
   naip <- terra::rast(naip_vrt_file)
-  images <- seq_len(nrow(sample)) |>
-    purrr::map(\(i) write_review_images(sample[i, ], naip, dir)) |>
+  images <- seq_len(nrow(ponds)) |>
+    purrr::map(
+      \(i) write_review_images(ponds[i, ], naip, dir),
+      .progress = "Writing review images"
+    ) |>
     purrr::list_c()
   logger::log_info("Wrote {length(images)} review images to {dir}")
   points <- sf::st_set_geometry(
-    sample,
-    sf::st_point_on_surface(sf::st_geometry(sample))
+    ponds,
+    sf::st_point_on_surface(sf::st_geometry(ponds))
   )
-  c(write_gpkg(points, file.path(dir, "review_sample.gpkg")), images)
+  c(write_gpkg(points, file.path(dir, "review_ponds.gpkg")), images)
 }
 
-#' Count review ratings by source.
+#' Count review ratings by source and threshold result.
 #'
 #' Keep latest rating if more than one.
 #'
 #' @param out Path for the output CSV file.
-#' @param sample_file Path to review_sample.gpkg ([write_review_files()]).
+#' @param review_ponds_file Path to review_ponds.gpkg
+#'   ([write_review_files()]).
 #' @param ratings_file Path to the ratings CSV the review app writes, with
 #'   `pond_id`, `rating` and `time`.
-#' @return `out`. Writes `sources`, `rating` and `n`.
-write_review_summary <- function(out, sample_file, ratings_file) {
-  sample <- sf::st_read(sample_file, quiet = TRUE) |>
+#' @return `out`. Writes `sources`, `kept`, `rating` and `n`.
+write_review_summary <- function(out, review_ponds_file, ratings_file) {
+  ponds <- sf::st_read(review_ponds_file, quiet = TRUE) |>
     sf::st_drop_geometry()
-  ratings <- readr::read_csv(
+  rated <- dplyr::inner_join(
+    ponds,
+    read_latest_ratings(ratings_file),
+    by = "pond_id"
+  )
+  logger::log_info("{nrow(rated)} of {nrow(ponds)} review candidates rated")
+  write_csv(dplyr::count(rated, sources, kept, rating), out)
+}
+
+#' Read each pond's latest rating.
+#'
+#' @param ratings_file Path to the ratings CSV the review app writes, with
+#'   `pond_id`, `rating` and `time`.
+#' @return Data frame with one row per rated pond: `pond_id`, `rating` and
+#'   `time`.
+read_latest_ratings <- function(ratings_file) {
+  readr::read_csv(
     ratings_file,
     col_types = readr::cols(
       time = readr::col_datetime(),
@@ -184,9 +207,4 @@ write_review_summary <- function(out, sample_file, ratings_file) {
     )
   ) |>
     dplyr::slice_max(time, by = pond_id, with_ties = FALSE)
-  summary <- sample |>
-    dplyr::inner_join(ratings, by = "pond_id") |>
-    dplyr::count(sources, rating)
-  logger::log_info("{nrow(ratings)} of {nrow(sample)} review ponds rated")
-  write_csv(summary, out)
 }

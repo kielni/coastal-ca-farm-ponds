@@ -18,10 +18,12 @@ opening_radius <- 5
 
 # Pond rule thresholds
 max_elongation <- 4
-# not used for filtering, since it eliminates many NWI-mapped ponds
+# Not used for filtering, since it eliminates many NWI-mapped ponds
 min_ndwi <- -1
-# compactness measure
+# Compactness measure
 min_share_after_opening <- 0.6
+# Smallest share after opening to review
+review_share_after_opening <- 0.01
 
 # NHD positional accuracy at 1:24,000, in meters: 90% of well-defined
 # features lie within 40 feet (National Map Accuracy Standards).
@@ -279,13 +281,16 @@ list(
     format = "file"
   ),
 
-  # Visual review: a seeded random sample of filtered ponds with NAIP imagery
+  # Visual review: pond candidates, kept and rejected by the thresholds, with
+  # NAIP imagery
   tar_target(
     review_files,
     write_review_files(
       "data/derived/review",
+      merged_pond_candidates,
       filtered_ponds_file,
-      naip_vrt_file
+      naip_vrt_file,
+      review_share_after_opening
     ),
     format = "file"
   ),
@@ -296,6 +301,21 @@ list(
     write_review_summary(
       "data/derived/review_summary.csv",
       stringr::str_subset(review_files, "\\.gpkg$"),
+      ratings_file
+    ),
+    format = "file"
+  ),
+
+  # Farm pond catalog: filtered ponds with NWI, road, and stream metadata.
+  # Exclude entries rated "not pond" by visual review.
+  tar_target(
+    pond_catalog_files,
+    write_pond_catalog(
+      "data/derived",
+      filtered_ponds_file,
+      nwi_metadata,
+      road_distance_file,
+      stream_distance_file,
       ratings_file
     ),
     format = "file"
