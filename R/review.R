@@ -208,3 +208,64 @@ read_latest_ratings <- function(ratings_file) {
   ) |>
     dplyr::slice_max(time, by = pond_id, with_ties = FALSE)
 }
+
+#' Write classified and reference rasters for an accuracy check.
+#'
+#' Rasterize one point per review candidate on one 5 m grid in EPSG:26910,
+#' NA elsewhere, for GRASS `r.kappa`:
+#'   - classified.tif: 1 when the thresholds kept the candidate, 2 when they
+#'     rejected it
+#'   - reference.tif: 1 for "pond", 2 for "not_pond", NA for "unclear" and
+#'     unrated
+#'
+#' @param dir Directory for the rasters.
+#' @param review_ponds_file Path to review_ponds.gpkg
+#'   ([write_review_files()]).
+#' @param ratings_file Path to the ratings CSV the review app writes, with
+#'   `pond_id`, `rating` and `time`.
+#' @return Paths of the two rasters.
+write_accuracy_rasters <- function(dir, review_ponds_file, ratings_file) {
+  ponds <- sf::st_read(review_ponds_file, quiet = TRUE) |>
+    dplyr::left_join(read_latest_ratings(ratings_file), by = "pond_id") |>
+    dplyr::mutate(
+      classified = dplyr::if_else(kept, 1, 2),
+      reference = dplyr::case_when(
+        rating == "pond" ~ 1,
+        rating == "not_pond" ~ 2
+      )
+    )
+  points <- terra::vect(ponds)
+  # Pad by one cell, so points on the edge of the extent fall inside the grid.
+  grid <- terra::rast(
+    terra::ext(points) + 5,
+    resolution = 5,
+    crs = "EPSG:26910"
+  )
+  classified <- terra::rasterize(points, grid, field = "classified")
+  reference <- terra::rasterize(points, grid, field = "reference")
+  stopifnot(
+    "Two candidates share a cell" = sum(!is.na(terra::values(classified))) ==
+      nrow(ponds)
+  )
+  logger::log_info(
+    "{nrow(ponds)} candidates: {sum(!is.na(ponds$reference))} rated pond ",
+    "or not pond, {sum(ponds$rating == 'unclear', na.rm = TRUE)} unclear, ",
+    "{sum(is.na(ponds$rating))} unrated"
+  )
+  dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  paths <- file.path(dir, c("classified.tif", "reference.tif"))
+  terra::writeRaster(
+    classified,
+    paths[[1]],
+    datatype = "INT1U",
+    overwrite = TRUE
+  )
+  terra::writeRaster(
+    reference,
+    paths[[2]],
+    datatype = "INT1U",
+    overwrite = TRUE
+  )
+  logger::log_info("Wrote {paths[[1]]} and {paths[[2]]}")
+  paths
+}

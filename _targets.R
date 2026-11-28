@@ -305,6 +305,16 @@ list(
     ),
     format = "file"
   ),
+  # Classified (thresholds) and reference (ratings) rasters, for r.kappa
+  tar_target(
+    accuracy_raster_files,
+    write_accuracy_rasters(
+      "data/derived/accuracy",
+      stringr::str_subset(review_files, "\\.gpkg$"),
+      ratings_file
+    ),
+    format = "file"
+  ),
 
   # Farm pond catalog: filtered ponds with NWI, road, and stream metadata.
   # Exclude entries rated "not pond" by visual review.
