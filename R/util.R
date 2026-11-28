@@ -86,6 +86,46 @@ write_gpkg <- function(x, path) {
   path
 }
 
+#' Write an `sf` object to a GeoJSON file in EPSG:4326
+#'
+#' GeoJSON uses longitude and latitude (RFC 7946), so transform first.
+#'
+#' @param x `sf` object.
+#' @param path Path for the GeoJSON file.
+#' @return `path`.
+write_geojson <- function(x, path) {
+  dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
+  sf::st_write(
+    sf::st_transform(x, 4326),
+    path,
+    delete_dsn = TRUE,
+    quiet = TRUE
+  )
+  logger::log_info("Wrote {path}")
+  path
+}
+
+#' Compile a Typst document to PDF.
+#'
+#' Compiles from the repo root (`--root .`), so the document can read files
+#' anywhere in the repo with paths that start with "/".
+#'
+#' @param out Path for the PDF.
+#' @param template Paths of the Typst file and anything it reads directly,
+#'   such as a bibliography; compiles the one `.typ` file.
+#' @param inputs Paths of the data and images the document reads. Unused
+#'   here; passing them makes targets rebuild the PDF when they change.
+#' @return `out`.
+compile_typst <- function(out, template, inputs) {
+  processx::run(
+    "typst",
+    c("compile", "--root", ".", stringr::str_subset(template, "\\.typ$"), out),
+    echo_cmd = TRUE
+  )
+  logger::log_info("Wrote {out}")
+  out
+}
+
 #' Write a data frame to a CSV file
 #'
 #' @param x Data frame.

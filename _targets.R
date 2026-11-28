@@ -321,6 +321,39 @@ list(
     format = "file"
   ),
 
+  # Catalog PDF: per page, a map and 8 pond cards
+  # The layout and the bibliography it cites for the data sources
+  tar_target(
+    catalog_template,
+    c("docs/pond_catalog.typ", "docs/final.bib"),
+    format = "file"
+  ),
+  # Card data and images, page maps and overview maps
+  tar_target(
+    catalog_pdf_files,
+    write_catalog_pdf_files(
+      pond_catalog_files,
+      review_files,
+      naip_vrt_file,
+      nhd_flowlines_file,
+      roads_file,
+      coastal_file,
+      counties_file,
+      study_area_file
+    ),
+    format = "file"
+  ),
+  # Typst layout only, so template edits don't redraw the maps
+  tar_target(
+    catalog_pdf_file,
+    compile_typst(
+      "docs/pond_catalog.pdf",
+      catalog_template,
+      catalog_pdf_files
+    ),
+    format = "file"
+  ),
+
   # Sentinel-2 dataset, rainy and dry season views
   tar_target(
     sentinel_files,
