@@ -407,25 +407,31 @@ Finally, the pipeline builds a catalog of farm ponds meeting metric thresholds a
   - `catalog_pdf_file` compiles the catalog PDF
 
 
-== Analysis Methods
-
-// At least three methods, applied meaningfully to the question.
-
-#todo[Method 1, e.g. water index (NDWI / MNDWI).]
-
-#todo[Method 2.]
-
-#todo[Method 3.]
-
 == Processing Parameters
 
-#todo[Preprocessing, thresholds, classification parameters, etc.]
+#figure(
+  table(
+    columns: (1.4fr, 0.9fr, 2.4fr),
+    table.header[Parameter][Value][Basis],
+    [Minimum pond area], [300 m²], [Typical small-scale aquaculture pond],
+    [Opening radius], [5 m], [Removes features narrower than 10 m; exclude ditches, creeks, and similar water],
+    [Minimum share after opening], [0.6], [Keeps 187 of 187 NWI areas],
+    [Maximum elongation], [4], [Keeps 184 of 187 NWI areas],
+    [Minimum share reviewed], [0.01], [Excludes candidates narrower than 10 m],
+    [On-stream distance], [12.2 m], [NHD positional accuracy at 1:24,000],
+    [Sentinel-2 water], [NDWI ≥ 0], [Published threshold @mcfeeters1996],
+    [Coordinate system], [EPSG:26910], [NAD83 / UTM zone 10N, the NAIP tiles' native system],
+    table.hline(stroke: 1pt + brand),
+  ),
+  caption: [Processing parameters, as set at the top of `_targets.R`.],
+) <tbl-params>
+
 
 == Accuracy Assessment
 
 #todo[Validation data, confusion matrix, overall accuracy, kappa, etc.]
 
-== Use of R and ArcGIS Pro
+== Use of R and QGIS
 
 // Explain and justify which tasks were done in each program and why. Both
 // must contribute substantively; one tool used only for a final map is not
