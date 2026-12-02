@@ -107,6 +107,26 @@ list(
     build_naip_vrt("data/raw/naip/naip_2022.vrt", naip_image_files),
     format = "file"
   ),
+  
+  # Overture Maps roads, including farm and fire roads, for road access
+  tar_target(
+    roads_file,
+    download_overture_roads("data/raw/roads.gpkg", study_bbox),
+    format = "file"
+  ),
+  # Overture Maps water (from OpenStreetMap) on farm and grazing land, of
+  # min_area or more
+  tar_target(
+    farm_overture_water_file,
+    download_farm_overture_water(
+      "data/derived/farm_overture_water_300.gpkg",
+      study_bbox,
+      coastal_file,
+      farmland_file,
+      min_area
+    ),
+    format = "file"
+  ),
 
   # National Wetlands Inventory dataset, for mapped ponds
   tar_target(
@@ -114,7 +134,7 @@ list(
     download_nwi_dataset("data/raw/wetlands.gpkg", study_bbox),
     format = "file"
   ),
-  # NWI mapping project areas, with the year of the imagery behind them
+  # NWI mapping project areas, with the year of imagery
   tar_target(
     nwi_projects_file,
     download_nwi_projects("data/raw/nwi_projects.gpkg", study_bbox),
@@ -234,6 +254,51 @@ list(
     format = "file"
   ),
 
+  # Sentinel-2 dataset, rainy and dry season views
+  tar_target(
+    sentinel_files,
+    download_sentinel_scenes(filtered_ponds_file, sentinel_dates),
+    format = "file"
+  ),
+  # OmniWaterMask on the Sentinel-2 scenes
+  tar_target(
+    sentinel_owm_files,
+    build_water_masks(
+      owm_runner,
+      "data/derived/sentinel_water_mask",
+      stringr::str_subset(sentinel_files, "_rgbn\\.tif$")
+    ),
+    format = "file"
+  ),
+  # Each season's water areas on farm and grazing land
+  tar_target(
+    sentinel_water_files,
+    build_sentinel_water(sentinel_owm_files, farmland_file, min_area),
+    format = "file"
+  ),
+  # NDWI, and classification (perennial or seasonal)
+  tar_target(
+    sentinel_ndwi_files,
+    write_sentinel_ndwi_files(
+      filtered_ponds_file,
+      sentinel_water_files,
+      sentinel_files,
+      sentinel_dates
+    ),
+    format = "file"
+  ),
+  # Sentinel-2 tables and charts
+  tar_target(
+    sentinel_report_files,
+    write_sentinel_report(
+      sentinel_ndwi_files,
+      filtered_ponds_file,
+      sentinel_water_files,
+      sentinel_dates
+    ),
+    format = "file"
+  ),
+
   # NWI classification and image year
   tar_target(
     nwi_metadata,
@@ -246,12 +311,6 @@ list(
     format = "file"
   ),
 
-  # Overture Maps roads, including farm and fire roads, for road access
-  tar_target(
-    roads_file,
-    download_overture_roads("data/raw/roads.gpkg", study_bbox),
-    format = "file"
-  ),
   # Distance from each filtered pond to the nearest mapped road
   tar_target(
     road_distance_file,
@@ -329,19 +388,6 @@ list(
     format = "file"
   ),
 
-  # Overture Maps water (from OpenStreetMap) on farm and grazing land, of
-  # min_area or more
-  tar_target(
-    farm_overture_water_file,
-    download_farm_overture_water(
-      "data/derived/farm_overture_water_300.gpkg",
-      study_bbox,
-      coastal_file,
-      farmland_file,
-      min_area
-    ),
-    format = "file"
-  ),
   # OmniWaterMask ponds that Overture and NWI already map
   tar_target(
     owm_vs_mapped_file,
@@ -398,51 +444,6 @@ list(
       "docs/pond_catalog.pdf",
       catalog_template,
       catalog_pdf_files
-    ),
-    format = "file"
-  ),
-
-  # Sentinel-2 dataset, rainy and dry season views
-  tar_target(
-    sentinel_files,
-    download_sentinel_scenes(filtered_ponds_file, sentinel_dates),
-    format = "file"
-  ),
-  # OmniWaterMask on the Sentinel-2 scenes
-  tar_target(
-    sentinel_owm_files,
-    build_water_masks(
-      owm_runner,
-      "data/derived/sentinel_water_mask",
-      stringr::str_subset(sentinel_files, "_rgbn\\.tif$")
-    ),
-    format = "file"
-  ),
-  # Each season's water areas on farm and grazing land
-  tar_target(
-    sentinel_water_files,
-    build_sentinel_water(sentinel_owm_files, farmland_file, min_area),
-    format = "file"
-  ),
-  # NDWI, and classification (perennial or seasonal)
-  tar_target(
-    sentinel_ndwi_files,
-    write_sentinel_ndwi_files(
-      filtered_ponds_file,
-      sentinel_water_files,
-      sentinel_files,
-      sentinel_dates
-    ),
-    format = "file"
-  ),
-  # Sentinel-2 tables and charts
-  tar_target(
-    sentinel_report_files,
-    write_sentinel_report(
-      sentinel_ndwi_files,
-      filtered_ponds_file,
-      sentinel_water_files,
-      sentinel_dates
     ),
     format = "file"
   )

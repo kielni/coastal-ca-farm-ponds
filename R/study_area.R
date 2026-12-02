@@ -171,7 +171,7 @@ build_coastal_zone <- function(out, config, watersheds_file, counties_file) {
 
 #' Select farm, grazing, and water in the study area, from FMMP 2022
 #'
-#' Keep the  FMMP Important Farmland polygons and attributes.
+#' Keep the FMMP Important Farmland polygons and attributes.
 #' Add a `land_use` column to groups the categories into:
 #'
 #' - farmland: Prime (P), Statewide Importance (S), Unique (U), and Local

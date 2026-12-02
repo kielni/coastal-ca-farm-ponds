@@ -313,7 +313,99 @@
 
 == Workflow
 
-#todo[End-to-end workflow, from data acquisition to final products.]
+The pipeline consists of R (version 4.6, @rcore2026) functions, documented and run via {targets} @landau2021. A #link("https://github.com/kielni/coastal-ca-farm-ponds/blob/main/_targets.R")[`_targets.R`] file describes each step. The {targets} package keeps track of dependencies and re-runs only steps whose code or inputs changed. Run `make analysis` to execute the full pipeline, including downloading files, filtering data, and building artifacts.
+
+==== Study area definition
+
+The study area starts as a bounding box from Half Moon Bay in the north to Santa Cruz i n the south. The pipeline downloads county boundaries and watershed boundaries to define the coastal zone, then limits the analysis to farm and grazing land. 
+
+  - `study_area_file` loads the study area bounding box
+  - `study_bbox` reads the bounding box from the study area file
+  - `counties_file` downloads borders for San Mateo and Santa Cruz counties from the US Census Bureau
+  - `watersheds_file` downloads Watershed Boundary Dataset watersheds in the study area from the USGS WBD map service
+  - `fmmp_file` downloads Important Farmland polygons in the study area from the California Department of Conservation, Farmland Mapping and Monitoring Program (FMMP) service
+  - `coastal_file` builds the coastal zone: Pacific-draining watersheds within the study counties, from Half Moon Bay to Santa Cruz
+  - `farmland_file` filters FMMP farm and grazing land to the coastal zone
+
+==== Satellite imagery
+
+High resolution satellite imagery comes from two sources. The National Agriculture Imagery Program (NAIP) provides high-resolution (0.6m) imagery, flown every two years. The most recent data is from May 2022. After several failed attempts to download the large imagery files from the Amsterdam-based Microsoft Planetary Computer, the pipeline now downloads this data from a Requester Pays AWS Open Data bucket. The download costs about \$1.80. Sentinel-2 is much lower resolution (10m), but available during both the rainy season (March 2026) and dry season (October 2026).
+
+  - `naip_tiles_file` queries the Planetary Computer STAC API for National Agriculture Imagery Program (NAIP) 2022 tiles that cover farm and grazing land
+  - `naip_image_files` downloads the NAIP tiles from the AWS Open Data bucket `naip-analytic` in us-west-2. This bucket is Requester Pays; the download costs about \$1.80.
+  - `naip_vrt_file` builds a mosaic (VRT) over the NAIP tiles
+  - `sentinel_files` downloads Sentinel-2 scenes for rainy and dry seasons
+
+=== Mapped ponds
+
+Two existing datasets, the National Wetlands Inventory (NWI) and Overture Maps, serve as references for mapped ponds. 
+
+  - `wetlands_file` downloads National Wetlands Inventory (NWI) wetlands in the study area from the US Fish and Wildlife Service National Wetlands Inventory (NWI) Wetlands map service
+  - `nwi_projects_file` downloads NWI mapping project areas, including the imagery year, from the NWI Data_Source map service
+  - `farm_wetlands_file` filters NWI ponds and lakes to only those on on farm and grazing land
+  - `farm_overture_water_file` downloads Overture Maps water polygons on farm and grazing land, of 300 m² or more
+
+=== Analysis: OmniWaterMask on NAIP imagery
+
+OmniWaterMask 0.7.0b1 (OWM) @wright2025,  a Python package for high accuracy water segmentation, finds water in both NAIP and Sentinel-2 imagery. R runs it via `processx::run`, as recommended by the {targets} documentation. The Sentinel 
+
+  - `owm_runner` tracks the Python script that runs OmniWaterMask
+  - `owm_files` runs OmniWaterMask on the NAIP tiles and writes one water mask per tile
+  - `owm_vrt_file` builds a mosaic over the water masks
+  - `farm_owm_file` builds polygons from the water masks, filtered to farm and grazing land
+  - `sentinel_owm_files` runs OmniWaterMask on the Sentinel-2 scenes
+  - `sentinel_water_files` builds polygons from the water masks, filtered to farm and grazing land
+
+=== Analysis: farm pond candidates
+
+Based on review of farm pond literature, a size filter limits OpenWaterMask outputs to a minimum area of 300 m². R functions calculate Normalized Difference Water Index (NDWI), elongation, and share after morphlogical opening.
+
+  - `farm_wetlands_min_area_file` filters NWI ponds to minimum area of 300 m²
+  - `nwi_metrics_file` measures elongation, share after opening, mean NDWI and mean NIR for each NWI pond
+  - `farm_owm_min_area_file` filters OmniWaterMask water areas to minimum area of 300 m²
+  - `owm_metrics_file` measures elongation, share after opening, mean NDWI and mean NIR for each OmniWaterMask water area
+  - `merged_pond_candidates` merges NWI and OmniWaterMask ponds into pond candidates, with sources and metrics
+  - `metric_chart_files` charts the metrics by source and pond candidate area by source
+  - `filtered_ponds_file` keeps pond candidates that pass the elongation, NDWI and share after opening thresholds
+
+=== Analysis: OmniWaterMask on Sentinel-2 imagery
+
+Sentinel-2 imagery is available for both rainy and dry season timeframes. The pipeline runs OmniWaterMask on the tiles for different seasons, and attempts to characterize the ponds as seasonal (water only during the rainy season) or perennial (water during both seasons).
+
+  - `sentinel_ndwi_files` measures NDWI for each pond, and classifies it as perennial or seasonal
+  - `sentinel_report_files` writes the Sentinel-2 tables and charts
+
+=== Visual review and accuracy assessment
+
+A custom Shiny app showed each pond candidate's NAIP images and metrics for a visual rating of pond, not pond, or unclear. GRASS `r.kappa` in QGIS then compared the ratings with the automated screen to inform the accuracy assesment.
+
+#figure(
+  image("figures/review_app.png", width: 100%),
+  caption: [Shiny review app: NAIP detail and context images, metrics and rating buttons for one pond candidate.],
+) <fig-review-app>
+
+  - `review_files` writes NAIP images and metrics of pond candidates for visual review
+  - `ratings_file` tracks the visual review ratings
+  - `review_summary_file` counts review ratings by source and threshold result
+  - `visual_ponds_file` lists pond candidates that visual review rated pond but the thresholds rejected
+  - `accuracy_raster_files` writes classified (thresholds) and reference (ratings) rasters for use by GRASS `r.kappa` in QGIS
+  - `owm_vs_mapped_file` counts OmniWaterMask ponds that Overture Maps and NWI already map
+  - In QGIS (not a target), run GRASS `r.kappa` to compare candidate ponds with results of visual review (pond/not pond). Report error matrix, overall accuracy, commission and omission, and Cohen's kappa.
+
+=== Farm pond catalog
+
+Finally, the pipeline builds a catalog of farm ponds meeting metric thresholds and confirmed by visual review. A PDF includes overview maps and pond cards with metadata and annotated satellite imagery. A GeoJSON file drives an interactive web map, and a GeoPackage file is available for desktop GIS applications.
+
+  - `nwi_metadata` adds the NWI classification and image year to each filtered pond
+  - `roads_file` downloads Overture Maps road segments from Overture Maps Foundation
+  - `road_distance_file` measures the distance from each pond to the nearest road
+  - `nhd_flowlines_file` downloads National Hydrography Dataset (NHD) flowlines from the USGS National Hydrography Dataset map service
+  - `stream_distance_file` measures the distance from each filtered pond to the nearest flowline
+  - `pond_catalog_files` writes the farm pond catalog: filtered ponds with NWI, road and stream metadata, without ponds rated "not pond"
+  - `catalog_template` tracks the catalog's Typst layout and bibliography
+  - `catalog_pdf_files` writes the card data, card images, page maps, and overview maps
+  - `catalog_pdf_file` compiles the catalog PDF
+
 
 == Analysis Methods
 
