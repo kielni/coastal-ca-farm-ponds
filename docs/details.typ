@@ -6,9 +6,9 @@
 
 #let project-title = [Coastal California Farm Ponds]
 #let client-name = [Anne Kapuscinski, PhD]
-#let client-title = [Professor of Environmental Studies, University of California, Santa Cruz]
+#let client-title = [Professor of Environmental Studies, \ University of California, Santa Cruz]
 #let author-name = [Kimberly Nicholls]
-#let report-date = datetime.today().display("[month repr:long] [day], [year]")
+#let report-date = datetime.today().display("[month repr:long] [day padding:none], [year]")
 
 // ---------------------------------------------------------------------------
 // Helpers

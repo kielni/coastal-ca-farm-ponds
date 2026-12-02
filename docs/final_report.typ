@@ -1,51 +1,41 @@
 // Final project: consultancy deliverable.
 //
-// Formatting follows background/final_requirements.md:
-//   - Times New Roman, 12 pt, double-spaced
-//   - At least 8 pages, excluding references, figures, tables, cover page,
-//     and appendices
-//   - In-text figure and table captions
-//   - Consistent citation formatting (APA 7th, from final.bib)
-//
-// Build: typst compile final.typ
+// Build: make docs/final_report.pdf
 
-// Document details (title, client, author, date) and todo() live in
-// details.typ, shared with proposal.typ.
+// Document details (title, client, author, date), todo() and references()
+// live in details.typ, shared with proposal.typ.
 #import "details.typ": *
 
 // ---------------------------------------------------------------------------
-// Helpers
+// Style
 // ---------------------------------------------------------------------------
+
+// Accent color for rules, headings and table lines.
+#let brand = rgb("#1a4f9c")
 
 // Shaded box for key takeaways a busy decision-maker should not miss.
 #let callout(title: none, body) = block(
   width: 100%,
   inset: 10pt,
-  radius: 3pt,
-  fill: luma(240),
-  stroke: (left: 3pt + luma(120)),
+  fill: brand.lighten(92%),
+  stroke: (left: 3pt + brand),
   breakable: false,
 )[
   #set par(leading: 0.65em, first-line-indent: 0pt, spacing: 0.8em)
   #set list(indent: 0pt)
   #set enum(indent: 0pt)
-  #if title != none [*#title* \ ]
+  #if title != none [#text(weight: "bold", fill: brand, title) \ ]
   #body
 ]
 
-// Gray stand-in for a map or chart that has not been made yet.
-#let placeholder(height: 3in, label) = rect(
-  width: 100%,
-  height: height,
-  fill: luma(230),
-  stroke: luma(160),
-)[#align(center + horizon, text(fill: luma(90), label))]
+// Review image for the cover column, copied to figures/ from a confirmed
+// pond's review folder; band is "rgb" (true color) or "false_color".
+#let cover-image(pond-id, band) = box(
+  stroke: 0.75pt + black,
+  image("figures/" + pond-id + "_context_" + band + ".png", width: 2.1in),
+)
 
-// ---------------------------------------------------------------------------
-// Page and text formatting
-// ---------------------------------------------------------------------------
-
-#set document(title: project-title, author: "Kimberly")
+#set document(title: project-title, author: "Kimberly Nicholls")
 #set page(paper: "us-letter", margin: 1in)
 
 // Double spacing: make each line box exactly 1em tall, then add 1em of
@@ -56,53 +46,111 @@
   top-edge: 0.8em,
   bottom-edge: -0.2em,
 )
-#set par(
-  leading: 1em,
-  spacing: 1em,
-  // APA style indents every paragraph, including the first after a heading.
-  first-line-indent: (amount: 0.5in, all: true),
-  justify: false,
-)
+// The style guide separates paragraphs with space rather than indents.
+#set par(leading: 1em, spacing: 1.8em, first-line-indent: 0pt, justify: true)
 
 #set heading(numbering: "1.")
-#show heading: set text(size: 12pt, weight: "bold")
-#show heading: set block(above: 1.5em, below: 1em)
-#show heading.where(level: 1): set text(size: 14pt)
+#show heading: set text(weight: "bold", fill: brand.darken(20%))
+#show heading: set par(justify: false)
+#show heading.where(level: 1): it => block(
+  above: 2em,
+  below: 1.2em,
+  width: 100%,
+  stroke: (bottom: 1pt + brand),
+  inset: (bottom: 6pt),
+)[#text(size: 16pt, it)]
+#show heading.where(level: 2): set text(size: 13pt)
+#show heading.where(level: 2): set block(above: 1.8em, below: 1em)
+#show heading.where(level: 3): set text(size: 12pt)
 #show: style-links
 
-// Single-space figure contents and captions; table captions go above tables.
-#show figure: set par(leading: 0.65em, first-line-indent: 0pt)
+// Single-spaced figures, tables and captions; table captions go above
+// tables, as in the style guide.
+#show figure: set par(leading: 0.5em, justify: false)
+#show figure: set block(above: 1.8em, below: 1.8em)
 #show figure.where(kind: table): set figure.caption(position: top)
 #show figure.caption: set align(left)
-#set table(stroke: 0.5pt, inset: 6pt)
+#show figure.caption: set text(size: 10pt)
+#show figure.caption: it => [
+  #text(weight: "bold")[#it.supplement #context it.counter.display(it.numbering).]
+  #it.body
+]
+#show table.cell: set text(size: 9.5pt)
+#show table.cell.where(y: 0): set text(weight: "bold")
+#set table(
+  stroke: (_, y) => if y == 0 { (top: 1pt + brand, bottom: 0.5pt + brand) },
+  inset: (x: 5pt, y: 4pt),
+  align: left,
+)
 
-#set list(indent: 0.5in)
-#set enum(indent: 0.5in)
+#set list(indent: 0.25in)
+#set enum(indent: 0.25in)
 
 // ---------------------------------------------------------------------------
-// Cover page (not counted toward length)
+// Cover page
 // ---------------------------------------------------------------------------
 
-#page(numbering: none)[
-  #set par(first-line-indent: 0pt)
-  #align(center + horizon)[
-    #text(size: 20pt, weight: "bold", project-title)
+#page(margin: (x: 0.75in, y: 0.6in), numbering: none)[
+  #set par(leading: 0.5em, spacing: 0.6em, justify: false)
+  #set text(size: 12pt)
+  #grid(
+    columns: (2.2in, 1fr),
+    column-gutter: 0.4in,
+    grid(
+      row-gutter: 8pt,
+      cover-image("p_555120_4125860", "rgb"),
+      cover-image("p_551560_4138570", "false_color"),
+      cover-image("p_551060_4144520", "rgb"),
+      cover-image("p_554780_4124610", "false_color"),
+    ),
+    align(right)[
+      #v(1.6in)
+      #text(size: 20pt, weight: "bold", fill: brand, project-title) \
+      #text(size: 14pt, weight: "bold")[Farm Pond Catalog \ for Aquaculture Outreach]
 
-    #v(2em)
-    Prepared for \
-    #text(size: 14pt, client-name) \
-    #client-title
+      #v(1.2in)
+      Prepared for: \
+      #v(0.3em)
+      #text(weight: "bold", client-name) \
+      #client-title
 
-    #v(2em)
-    Prepared by \
-    #text(size: 14pt, author-name)
+      #v(0.8in)
+      Prepared by: \
+      #v(0.3em)
+      #text(weight: "bold", author-name)
 
-    #v(2em)
-    #report-date
+      #v(0.8in)
+      #report-date
+    ],
+  )
+  #place(bottom + left, dy: 0.2in)[
+    #text(size: 8pt, fill: luma(90))[Cover images: NAIP 2022 aerial imagery
+      of four catalog ponds (catalog numbers 85, 18, 6 and 90), each about
+      300 m across, alternating true color and false color
+      (near-infrared, red, green).]
   ]
 ]
 
-#set page(numbering: "1")
+// ---------------------------------------------------------------------------
+// Footer band; the PDF bookmarks, which Typst makes from the headings,
+// replace a contents page.
+// ---------------------------------------------------------------------------
+
+#set page(
+  numbering: "1",
+  footer: context {
+    set text(size: 8.5pt, top-edge: "cap-height", bottom-edge: "baseline")
+    set par(leading: 0.4em, justify: false)
+    line(length: 100%, stroke: 0.75pt + brand)
+    grid(
+      columns: (1fr, auto, 1fr),
+      align: (left, center, right),
+      [#project-title \ Farm Pond Inventory Report],
+      counter(page).display(),
+      [#author-name \ #report-date],
+    )
+  },
+)
 #counter(page).update(1)
 
 // ---------------------------------------------------------------------------
@@ -168,12 +216,6 @@
 
 #todo[Location, extent, and time frame.]
 
-#figure(
-  placeholder[Study area map],
-  caption: [#todo[Study area map. Every map needs a title, scale, north arrow,
-      and legend.]],
-) <fig-study-area>
-
 == Data
 
 // At least one imagery dataset must be self-acquired (not a lab dataset).
@@ -210,12 +252,7 @@
 // what matters most to the client's decision. Report accuracy and confidence
 // in terms the client can interpret.
 
-#todo[Finding 1, with reference to @fig-finding-1.]
-
-#figure(
-  placeholder[Finding 1 map or chart],
-  caption: [#todo[A caption that stands on its own.]],
-) <fig-finding-1>
+#todo[Finding 1.]
 
 #todo[Accuracy and confidence, in terms the client can interpret.]
 
@@ -262,9 +299,11 @@
 // ---------------------------------------------------------------------------
 
 #pagebreak()
-#set par(first-line-indent: (amount: 0.5in, all: true), hanging-indent: 0pt)
 #counter(heading).update(0)
 #set heading(numbering: "A.1.")
+// Single-spaced: the appendix is for a technical reviewer and doesn't count
+// toward length.
+#set par(leading: 0.65em, spacing: 1.1em)
 
 = Technical Appendix
 
@@ -304,7 +343,7 @@
 
 #todo[Tasks done in R and why. Reference the submitted R script(s).]
 
-=== ArcGIS Pro
+=== QGIS
 
 // Be specific about the tools used.
 

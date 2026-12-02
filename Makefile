@@ -1,7 +1,7 @@
 .PHONY: pdf clean preview lint deps lint-r analysis review
 
 # Build the proposal and the final report.
-pdf: docs/proposal.pdf docs/final.pdf
+pdf: docs/proposal.pdf docs/final_report.pdf
 
 # Run the R targets pipeline (_targets.R): downloads, NAIP imagery,
 # OmniWaterMask water masks, shape measures and size figures. targets skips
@@ -39,8 +39,8 @@ lint-r:
 docs/proposal.pdf: docs/proposal.typ docs/details.typ docs/final.bib
 	typst compile docs/proposal.typ docs/proposal.pdf
 
-docs/final.pdf: docs/final.typ docs/details.typ docs/final.bib
-	typst compile docs/final.typ docs/final.pdf
+docs/final_report.pdf: docs/final_report.typ docs/details.typ docs/final.bib
+	typst compile docs/final_report.typ docs/final_report.pdf
 
 # Format and lint Python code (ruff), then type-check it (mypy).
 lint:
@@ -49,7 +49,7 @@ lint:
 	uv run mypy pond_maps tools
 
 clean:
-	rm -f docs/proposal.pdf docs/final.pdf
+	rm -f docs/proposal.pdf docs/final_report.pdf
 
 # Preview a raster or vector dataset as a PNG in macOS Preview.
 #   make preview FILE=data/derived/wetlands.gpkg OUT=data/preview/wetlands.png
