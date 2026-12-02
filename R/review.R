@@ -192,6 +192,71 @@ write_review_summary <- function(out, review_ponds_file, ratings_file) {
   write_csv(dplyr::count(rated, sources, kept, rating), out)
 }
 
+#' Write review candidates rated "pond" that the thresholds rejected.
+#'
+#' @param out Path for the output CSV file.
+#' @param review_ponds_file Path to review_ponds.gpkg
+#'   ([write_review_files()]).
+#' @param ratings_file Path to the ratings CSV the review app writes, with
+#'   `pond_id`, `rating` and `time`.
+#' @param max_elongation,min_ndwi,min_share_after_opening The thresholds
+#'   [filter_pond_candidates()] applies.
+#' @return `out`. Writes `pond_id`, `sources`, `area_m2`, `elongation`,
+#'   `share_after_opening`, `mean_ndwi` and `failed` (the thresholds the pond
+#'   misses, separated by "; "), sorted by `pond_id`.
+write_visual_ponds <- function(
+  out,
+  review_ponds_file,
+  ratings_file,
+  max_elongation,
+  min_ndwi,
+  min_share_after_opening
+) {
+  ponds <- sf::st_read(review_ponds_file, quiet = TRUE) |>
+    sf::st_drop_geometry() |>
+    dplyr::inner_join(read_latest_ratings(ratings_file), by = "pond_id") |>
+    dplyr::filter(!kept, rating == "pond") |>
+    dplyr::mutate(
+      failed_elongation = dplyr::if_else(
+        elongation > max_elongation,
+        sprintf("elongation > %s", max_elongation),
+        NA
+      ),
+      failed_share = dplyr::if_else(
+        share_after_opening < min_share_after_opening,
+        sprintf("share after opening < %s", min_share_after_opening),
+        NA
+      ),
+      failed_ndwi = dplyr::if_else(
+        mean_ndwi < min_ndwi,
+        sprintf("mean NDWI < %s", min_ndwi),
+        NA
+      )
+    ) |>
+    tidyr::unite(
+      "failed",
+      failed_elongation,
+      failed_share,
+      failed_ndwi,
+      sep = "; ",
+      na.rm = TRUE
+    ) |>
+    dplyr::select(
+      pond_id,
+      sources,
+      area_m2,
+      elongation,
+      share_after_opening,
+      mean_ndwi,
+      failed
+    ) |>
+    dplyr::arrange(pond_id)
+  logger::log_info(
+    "{nrow(ponds)} review candidates rated pond that the thresholds rejected"
+  )
+  write_csv(ponds, out)
+}
+
 #' Read each pond's latest rating.
 #'
 #' @param ratings_file Path to the ratings CSV the review app writes, with

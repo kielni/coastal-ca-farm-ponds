@@ -305,6 +305,19 @@ list(
     ),
     format = "file"
   ),
+  # Review candidates rated pond that the thresholds rejected
+  tar_target(
+    visual_ponds_file,
+    write_visual_ponds(
+      "data/derived/visual_ponds.csv",
+      stringr::str_subset(review_files, "\\.gpkg$"),
+      ratings_file,
+      max_elongation = max_elongation,
+      min_ndwi = min_ndwi,
+      min_share_after_opening = min_share_after_opening
+    ),
+    format = "file"
+  ),
   # Classified (thresholds) and reference (ratings) rasters, for r.kappa
   tar_target(
     accuracy_raster_files,
