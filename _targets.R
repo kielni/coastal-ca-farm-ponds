@@ -316,6 +316,31 @@ list(
     format = "file"
   ),
 
+  # Overture Maps water (from OpenStreetMap) on farm and grazing land, of
+  # min_area or more
+  tar_target(
+    farm_overture_water_file,
+    download_farm_overture_water(
+      "data/derived/farm_overture_water_300.gpkg",
+      study_bbox,
+      coastal_file,
+      farmland_file,
+      min_area
+    ),
+    format = "file"
+  ),
+  # OmniWaterMask ponds that Overture and NWI already map
+  tar_target(
+    owm_vs_mapped_file,
+    write_owm_vs_mapped(
+      "data/derived/owm_vs_mapped_ponds.csv",
+      filtered_ponds_file,
+      farm_overture_water_file,
+      ratings_file
+    ),
+    format = "file"
+  ),
+
   # Farm pond catalog: filtered ponds with NWI, road, and stream metadata.
   # Exclude entries rated "not pond" by visual review.
   tar_target(
