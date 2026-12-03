@@ -162,19 +162,20 @@
 // Written for a non-technical decision-maker. A reader should be able to
 // stop here and still act. Keep to one page.
 
-#todo[State the problem the client faces.]
+Professor Anne Kapuscinski recently worked with Cascade Ranch on a project that raised rainbow trout in a recirculating system in a barn. As a follow-on project, she would like to identify farm ponds in coastal San Mateo and Santa Cruz counties that might be suitable for rainbow trout aquaculture. However, information and maps on farm ponds is scattered across multiple datasets, often in specialized formats. Professor Kapuscinski needs information on farm ponds in a format she can use to plan outreach to potential partners.
 
-#todo[Summarize what you did, in plain language.]
+This project combines data from several sources to produce a pond catalog accessible accessible to researchers, restoration partners, and landowners. Automated water detection on high-resolution aerial imagery finds candidate farm ponds across the study area. After filtering to remove noise, a visual review confirms pond candidates. The project adds supporting details about each pond, including its type from the federal wetland map, its distance to the nearest road, and its connection to mapped streams. A PDF catalog, an interactive web map, and GIS files make the results broadly usable by a wide audience.
 
 #callout(title: "Key findings")[
-  - #todo[Finding 1]
-  - #todo[Finding 2]
-  - #todo[Finding 3]
+  - Identified *141 ponds* on farm or grazing land in the study area. 
+  - Existing maps are split and incomplete, and require GIS software to use; *21 ponds* do not appear on existing maps (National Wetlands Inventory, OpenStreetMap).
+  - Road access is good: *100 ponds are within 100m of a road.*
+  - About half of the ponds sit on a mapped stream, mostly dams across seasonal drainages.
 ]
 
 #callout(title: "Top recommendations")[
-  + #todo[Recommendation 1]
-  + #todo[Recommendation 2]
+  + Start outreach for areas with ponds of at least 0.25 acres (1,012 m²) @conte2000; visit to collect data on depth and suitable not available from imagery.
+  + Share the catalog with partners, agencies and land managers, in the format each needs: PDF, web map or GIS files
 ]
 
 #pagebreak()
