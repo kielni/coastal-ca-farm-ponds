@@ -187,21 +187,32 @@ This project combines data from several sources to produce a pond catalog access
 = Client Context and Project Objectives
 
 // Describe the client, the decision or problem they face, and the specific
-// questions the analysis answers. If the client is fictional, make the
-// scenario realistic and clearly described.
+// questions the analysis answers.
 
-#todo[Describe the client and the decision they face.]
+Professor Anne Kapuscinski directs the Coastal Science and Policy Program and is a professor of Environmental Studies at University of California, Santa Cruz. She integrates ecological, social and economic domains to address sustainability challenges. Her current research looks for ways to close resource loops that help with climate change mitigation and adaptation, including integrated agriculture-aquaculture and food-energy systems on dairy farms.  @kapuscinski_linkedin
 
-== Key Questions
+As a follow-on to her work integrating aquaculture with native-plant restoration at Cascade Ranch, Professor Kapuscinski is considering whether local farm ponds could support rainbow trout. She wants to plan outreach to lanowners and field measurements, but is unaware of existing maps that  describe farm ponds. 
 
-+ #todo[Question 1]
-+ #todo[Question 2]
+She requested an inventory that locates ponds and estimates their surface area. She proposed a study area is the west side of the Santa Cruz Mountains, roughly from south of Half Moon Bay to Santa Cruz. Professor Kapuscinski isn't a GIS specialist, so she needs pond data in a format she can open and use without GIS software.
+
+This analysis answers three questions:
+
++ Where are farm ponds that may be suitable for small-scale aquaculture?
++ Which ponds take surface water from streams, and which can people reach by road?
++ Which ponds are the best first candidates for outreach?
 
 == Scope of Work
 
 // Define the scope of work and the project's boundaries.
 
-#todo[What is in scope, and what is explicitly out of scope.]
+The study area covers farm and grazing land in the Pacific-draining watersheds from Half Moon Bay south to Santa Cruz. Land use designation comes from the California Farmland Mapping and Monitoring Program (FMMP) dataset. Professor Kapuscinski confirmed that grazing land is in scope, since ranchers often keep stock ponds for cattle. The analysis includes ponds of at least 300 m², and uses aerial and satellite imagery from May 2022, March 2026, and October 2026.
+
+The project deliverables include this report, as well as
+  - a #link("https://github.com/kielni/coastal-ca-farm-ponds/blob/main/docs/pond_catalog.pdf")[PDF pond catalog] with photos and metrics
+  - a #link("https://github.com/kielni/coastal-ca-farm-ponds/blob/main/docs/farm_pond_catalog.gpkg")[GeoPackage (.gpkg) dataset] for use with GIS software
+  - an #link("TODO:web map URL")[interactive web map]
+  
+The R and Python source code is available from https://github.com/kielni/coastal-ca-farm-ponds
 
 // ---------------------------------------------------------------------------
 // 3. Data and Approach
@@ -216,6 +227,8 @@ This project combines data from several sources to produce a pond catalog access
 // The analysis must be spatially and temporally defined.
 
 #todo[Location, extent, and time frame.]
+
+== Farm Ponds
 
 == Data
 
