@@ -205,14 +205,18 @@ This analysis answers three questions:
 
 // Define the scope of work and the project's boundaries.
 
-The study area covers farm and grazing land in the Pacific-draining watersheds from Half Moon Bay south to Santa Cruz. Land use designation comes from the California Farmland Mapping and Monitoring Program (FMMP) dataset. Professor Kapuscinski confirmed that grazing land is in scope, since ranchers often keep stock ponds for cattle. The analysis includes ponds of at least 300 m², and uses aerial and satellite imagery from May 2022, March 2026, and October 2026.
+The project scope includes farm and grazing land in coastal Santa Mateo and Santa Cruz counties, between the cities of Half Moon Bay and Santa Cruz. Professor Kapuscinski confirmed that grazing land is in scope, since ranchers often keep stock ponds for cattle. The analysis includes ponds of at least 300 m², and uses aerial and satellite imagery from May 2022, March 2026, and October 2026.
 
 The project deliverables include this report, as well as
-  - a #link("https://github.com/kielni/coastal-ca-farm-ponds/blob/main/docs/pond_catalog.pdf")[PDF pond catalog] with photos and metrics
-  - a #link("https://github.com/kielni/coastal-ca-farm-ponds/blob/main/docs/farm_pond_catalog.gpkg")[GeoPackage (.gpkg) dataset] for use with GIS software
-  - an #link("TODO:web map URL")[interactive web map]
-  
-The R and Python source code is available from https://github.com/kielni/coastal-ca-farm-ponds
+
+#callout(title: "Project deliverables")[
+  - a #link("https://github.com/kielni/coastal-ca-farm-ponds/blob/main/docs/pond_catalog.pdf")[PDF pond catalog] with photos and metrics for all 141 ponds: https://github.com/kielni/coastal-ca-farm-ponds/blob/main/docs/pond_catalog.pdf
+  - a #link("https://github.com/kielni/coastal-ca-farm-ponds/blob/main/docs/farm_pond_catalog.gpkg")[GeoPackage (.gpkg) dataset] for use with GIS software: https://github.com/kielni/coastal-ca-farm-ponds/blob/main/docs/farm_pond_catalog.gpkg
+  - an #link("TODO:web map URL")[interactive web map]: TODO:web map URL
+  - #link("https://github.com/kielni/coastal-ca-farm-ponds")[R and Python source code]: https://github.com/kielni/coastal-ca-farm-ponds
+]
+
+
 
 // ---------------------------------------------------------------------------
 // 3. Data and Approach
@@ -220,31 +224,74 @@ The R and Python source code is available from https://github.com/kielni/coastal
 
 = Data and Approach
 
-// Plain language: why this imagery and approach suit the client's needs.
-
+// Describe the study area and the data you selected,
 == Study Area
 
-// The analysis must be spatially and temporally defined.
+The study area (@fig-study-area) includes farm and grazing land in the Pacific-draining watersheds in coastal San Mateo and Santa Cruz counties. The coast runs northwest to southeast; the study area is approximately 80 km long and 15 to 20 km wide.
 
-#todo[Location, extent, and time frame.]
+The study uses California Farmland Mapping and Monitoring Program (FMMP)  @cadoc2022fmmp categories to define farm and grazing land, and includes areas with these identifiers:
+
+  - Prime Farmland
+  - Farmland of Statewide Importance
+  - Unique Farmland
+  - Farmland of Local Importance
+  - Grazing Land
+
+All categories of farmland cover approximately 19 km² of the study area, and grazing land covers approximately 227 km². Professor Kapuscinski requested inclusion of both farm and grazing land, and confimed that the FMMP dataset was a good fit.
+
+The Pacific Ocean forms the western boundary of the study area. The eastern edge follows the crest of the Santa Cruz Mountains, defined by the Pacific-draining watersheds from the USGS Watershed Boundary Dataset @usgs2026wbd. This dataset provides a formal definition of the requested, but informally defined, coastal area.
+
+// TODO: final study area map
+#figure(
+  image("figures/study_area.png", width: 100%),
+  caption: [Study area: farm and grazing land within the Pacific-draining watersheds of San Mateo and Santa Cruz counties, between Half Moon Bay and Santa Cruz. Sources: California Department of Conservation; U.S. Geological Survey Watershed Boundary Dataset.],
+) <fig-study-area>
 
 == Farm Ponds
+
+For the purposes of this study, a farm pond is a water body on farm or grazing land. In a wider context, farm ponds are often small and human-made, either dug out or formed by a dam across a drainage. Ranchers and farmers build them to water livestock, store irrigation water, or raise fish.
+
+In the literature, small aquaculture ponds commonly cover 200-500 m² (@tbl-pond-sizes). This study includes water bodies of 300 m²; this greatly aligns with existing studies, and greatly reduces noise from automated water detection techniques. In California, UC Davis guidance defines a small pond as 0.25 to under 5 surface acres (1,012 to 20,234 m²) @conte2000. The larger threshold and local context helps prioritize ponds best suited for initial outreach.
+
+#figure(
+  table(
+    columns: (auto, auto, auto),
+    align: left,
+    table.header[*Size range (m²)*][*Country and description*][*Reference*],
+    [852-62,500], [Australia: farm dams in the OmniWaterMask study], [@wright2025],
+    [200-325], [Bangladesh (coastal): medium homestead ponds], [@hossain2023],
+    [30-500], [Developing countries, general: typical farm ponds], [@miller2009],
+    [20-500], [Ethiopia (Amhara Region): fish ponds integrated with traditional farming], [@adugna2010],
+    [353-482], [Indonesia: giant gourami ponds], [@pouil2019],
+    [300], [Malawi: mean pond size], [@munthali2022],
+    [300], [Sub-Saharan Africa: typical pond], [@machena2001],
+    [1,012 to \<20,234], [USA (California): small ponds, 0.25 to \<5 surface acres], [@conte2000],
+    [540-990], [Vietnam (northern): study ponds], [@pucher2015],
+  ),
+  caption: [Farm pond sizes reported in the literature.],
+) <tbl-pond-sizes>
+
 
 == Data
 
 // At least one imagery dataset must be self-acquired (not a lab dataset).
 // Remote sensing imagery should remain the analytical center.
 
-#figure(
-  table(
-    columns: (auto, auto, auto, auto, auto),
-    align: left,
-    table.header[*Dataset*][*Sensor / source*][*Resolution*][*Dates*][*Access*],
-    [#todo[Imagery]], [], [], [], [],
-    [#todo[Supporting data]], [], [], [], [],
-  ),
-  caption: [Data sources used in this analysis.],
-) <tbl-data>
+// why this imagery and approach are appropriate for the client's needs. 
+// Describe cost, access, update frequency
+*National Agriculture Imagery Program (NAIP)* @usda2022naip is the primary imagery source used for automated water detection and visual review of pond candidates. The 0.6m resolution makes it possible to resolve small water features. The Microsoft Planetary Computer provides a free source for this data. After repeated connection errors, this study acquired the data from the `naip-analytic` AWS Open Data bucket. Downloading data from this source requires an AWS account, and costs \$0.09 per GB to download data. The cost to download the data for this study was approximately \$1.80. The NAIP program gathers data once every two years, during the growing season. This study uses NAIP data from May 2022, the latest available at the time of publication.
+
+*Sentinel-2 Level-2A* @esa2026sentinel2 satellite imagery is available during both the rainy and dry seasons. In California's Mediterranean climate, almost no precipitation falls between May and September. Perennial ponds hold water throught the year, including the dry season. Seasonal ponds hold water only during the rainy season. Ponds suitable for aquaculture must be perennial. Comparing views of the same ponds captured in March (the end of rainy season) and October (the end of dry season) helps classify ponds as perennial or seasonal. However, the 10m resolution of Sentinel-2 imagery limits its use to larger ponds, of at least 3,000 m². The data is freely available from Microsoft Planetary Computer vis the STAC API. Sentinel-2 images the study location every 2-3 days. The study uses Sentinel-2 data from March and October 2026.
+
+The *National Wetlands Inventory (NWI)* @usfws2026nwi is a map of wetlands and ponds produced by the U.S. Fish and Wildlife Service. For this study, NWI data provides a reference dataset for existing mapped ponds. NWI data is freely available from the U.S. Fish and Wildlife Service through a public map service, with no account required. The program relies on other federal agencies, Tribes, and state and local governments to fund mapping updates, so there is no fixed update frequency. @usfws2024nwi NWI mapped the study area from aerial photographs taken between 1985 and 1993; its pond records are now 30-40 years old. 
+
+The *California Farmland Mapping and Monitoring Program (FMMP)* @cadoc2022fmmp  is a categorized map of agricultural land use from the California Department of Conservation. This project uses the FMMP categories to limit the study area to farm and grazing land areas. FMMP data is freely available from the California Department of Conservation through a public map service, with no account required. The Department updates the map every two years, in even-numbered​​​ years. This study uses FMMP data from 2022, the latest available at the time of publication.
+
+The *Watershed Boundary Dataset (WBD)* @usgs2026wbd is a national hydrologic unit dataset produced by the U.S. Geological Survey (USGS). A hydrologic unit is the area of the landscape that drains to a portion of the stream network. The WBD defines the eastern edge of the study area. The coastal area zone extends from the coastline to the crest of the Santa Cruz Mountrains, including all watersheds that drain to the Pacifc Ocean.  WBD data is freely available from USGS through a public map service, with no account required. USGS stopped updating this dataset in 2024; it is superseded by the 3D Hydrography Program. This projecct uses the final WBD, published in 2024.
+
+*National Hydrography Dataset (NHD) flowlines* @usgs2026nhd, also from USGS, is a companion dataset to the WBD. Its flowlines trace streams, rivers, and drainage challens as connected lines. For this study, NHD flowlines show which ponds sit on a mapped stream. NHD data is freely available from USGS through a public map service, with no account required.  USGS stopped updating the NHD in 2023; it is superseded by the 3D Hydrography Program.  This projecct uses the final NHD, published in 2024.
+
+*Overture Maps* @overture2026 is an open world map from the Overture Maps Foundation, whose mission includes creating reliable, easy-to-use, and interoperable open map data. This study uses Overture road data to calculate a pond's distance to the nearest road, and water features as a second reference for existing mapped ponds. Overture data is freely available as GeoParquet files in public cloud storage on Amazon Web Services and Microsoft Azure, with no account required. Overture pubishes updates monthly.  This project uses Overture release 2026-10-21.0.
 
 == Approach
 
