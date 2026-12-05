@@ -208,3 +208,18 @@ build_coastal_farmland <- function(out, fmmp_file, coastal_file) {
   )
   write_gpkg(clipped, out)
 }
+
+#' Write farm and grazing land to GeoJSON for the web map.
+#'
+#' Keeps only the `land_use` column.
+#'
+#' @param out Path for the GeoJSON file.
+#' @param farmland_file Path to the coastal farmland GeoPackage from
+#'   [build_coastal_farmland()].
+#' @return `out`. Writes `sf` polygons in EPSG:4326.
+write_farmland_geojson <- function(out, farmland_file) {
+  sf::st_read(farmland_file, quiet = TRUE) |>
+    dplyr::filter(land_use %in% c("farmland", "grazing")) |>
+    dplyr::select(land_use) |>
+    write_geojson(out)
+}

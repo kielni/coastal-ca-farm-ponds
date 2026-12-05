@@ -1,0 +1,130 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  font:
+    14px/1.4 system-ui,
+    sans-serif;
+}
+
+#map {
+  position: absolute;
+  inset: 0;
+}
+
+#card,
+#legend {
+  position: absolute;
+  left: 10px;
+  z-index: 1;
+  background: #fff;
+  color: #222;
+  border-radius: 6px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+
+#card {
+  top: 10px;
+  width: min(340px, calc(100% - 70px));
+  max-height: calc(100% - 160px);
+  overflow-y: auto;
+  padding: 10px 12px;
+}
+
+#card-close {
+  float: right;
+  padding: 0 6px;
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+#card h2,
+#legend h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+#card-fields p {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+#card-fields .coordinates {
+  margin-top: 8px;
+  color: #555;
+  font-size: 12px;
+}
+
+#legend {
+  bottom: 30px;
+  padding: 8px 12px;
+}
+
+#legend h2 {
+  font-size: 13px;
+}
+
+#legend ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.swatch {
+  width: 12px;
+  height: 12px;
+  border: 1px solid #08306b;
+  border-radius: 50%;
+}
+
+/* ColorBrewer Blues 3, matching the ponds layer in map.js */
+.swatch.small {
+  background: #deebf7;
+}
+
+.swatch.medium {
+  background: #9ecae1;
+}
+
+.swatch.large {
+  background: #3182bd;
+}
+
+/* FMMP land use, matching the land use layers in map.js */
+.outline {
+  box-sizing: border-box; /* same outer size whatever the border width */
+  width: 18px;
+  height: 14px;
+  border: solid;
+}
+
+.outline.farmland {
+  border-width: 2px;
+  border-color: #5aae61;
+  background: rgba(90, 174, 97, 0.3);
+}
+
+.outline.grazing {
+  border-width: 5px;
+  border-color: #bf812d;
+  background: rgba(191, 129, 45, 0.15);
+}
+
+#legend ul + h2 {
+  margin-top: 8px;
+}
+
+[hidden] {
+  display: none !important;
+}

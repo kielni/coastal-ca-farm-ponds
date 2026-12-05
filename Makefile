@@ -59,6 +59,36 @@ preview:
 	@if [ -z "$(FILE)" ]; then echo "Usage: make preview FILE=<path> [OUT=<png>]"; exit 1; fi
 	tools/preview.sh $(FILE) $(OUT)
 
+# MapTiler web map (web_map/). Settings (AWS_REGION, SITE_BUCKET, SITE_URL,
+# MAPTILER_API_KEY) come from web_map/local.env
+-include web_map/local.env
+MAP_SITE = web_map/dist
+
+.PHONY: render-map deploy-map
+
+# Assemble web_map/dist/ with the same layout as the bucket, with the
+# MapTiler key filled into map.js.
+render-map:
+	mkdir -p $(MAP_SITE)
+	cp web_map/index.html web_map/map.css data/derived/farm_pond_catalog_points.geojson \
+		data/derived/coastal_farmland.geojson $(MAP_SITE)/
+	sed 's|__MAPTILER_API_KEY__|$(MAPTILER_API_KEY)|' web_map/map.js > $(MAP_SITE)/map.js
+
+deploy-map: render-map
+	aws s3 cp $(MAP_SITE)/index.html s3://$(SITE_BUCKET)/index.html \
+		--region $(AWS_REGION) --content-type text/html --cache-control no-cache
+	aws s3 cp $(MAP_SITE)/map.css s3://$(SITE_BUCKET)/map.css \
+		--region $(AWS_REGION) --content-type text/css --cache-control no-cache
+	aws s3 cp $(MAP_SITE)/map.js s3://$(SITE_BUCKET)/map.js \
+		--region $(AWS_REGION) --content-type text/javascript --cache-control no-cache
+	aws s3 cp $(MAP_SITE)/farm_pond_catalog_points.geojson \
+		s3://$(SITE_BUCKET)/farm_pond_catalog_points.geojson \
+		--region $(AWS_REGION) --content-type application/geo+json --cache-control no-cache
+	aws s3 cp $(MAP_SITE)/coastal_farmland.geojson \
+		s3://$(SITE_BUCKET)/coastal_farmland.geojson \
+		--region $(AWS_REGION) --content-type application/geo+json --cache-control no-cache
+	@echo "Deployed to $(SITE_URL)/index.html"
+
 # alidade map targets (dump, build, build-all, map, extent, validate,
 # publish). Included after `pdf` so `pdf` stays the default goal.
 # DIR defaults to the pond_maps project; override with DIR=<dir>.

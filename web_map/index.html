@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Coastal farm ponds</title>
+    <link
+      rel="stylesheet"
+      href="https://cdn.maptiler.com/maptiler-sdk-js/v4.2.0/maptiler-sdk.css"
+    />
+    <link rel="stylesheet" href="map.css" />
+    <script src="https://cdn.maptiler.com/maptiler-sdk-js/v4.2.0/maptiler-sdk.umd.min.js"></script>
+  </head>
+  <body>
+    <div id="map"></div>
+    <div id="card" hidden>
+      <button id="card-close" type="button" aria-label="Close">×</button>
+      <h2 id="card-title"></h2>
+      <div id="card-fields"></div>
+    </div>
+    <div id="legend">
+      <h2>Pond area</h2>
+      <ul>
+        <li><span class="swatch small"></span>300 to 999 m²</li>
+        <li><span class="swatch medium"></span>1,000 to 19,999 m²</li>
+        <li><span class="swatch large"></span>20,000 m² and up</li>
+      </ul>
+      <h2>Land use</h2>
+      <ul>
+        <li><span class="outline farmland"></span>Farmland</li>
+        <li><span class="outline grazing"></span>Grazing land</li>
+      </ul>
+    </div>
+    <script src="map.js"></script>
+  </body>
+</html>

@@ -21,3 +21,5 @@ pond_maps/data
 pond_maps/output
 pond_maps/publish_targets/
 _targets/
+*/local.env
+web_map/dist

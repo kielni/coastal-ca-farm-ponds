@@ -212,7 +212,7 @@ The project deliverables include this report, as well as
 #callout(title: "Project deliverables")[
   - a #link("https://github.com/kielni/coastal-ca-farm-ponds/blob/main/docs/pond_catalog.pdf")[PDF pond catalog] with photos and metrics for all 141 ponds: https://github.com/kielni/coastal-ca-farm-ponds/blob/main/docs/pond_catalog.pdf
   - a #link("https://github.com/kielni/coastal-ca-farm-ponds/blob/main/docs/farm_pond_catalog.gpkg")[GeoPackage (.gpkg) dataset] for use with GIS software: https://github.com/kielni/coastal-ca-farm-ponds/blob/main/docs/farm_pond_catalog.gpkg
-  - an #link("TODO:web map URL")[interactive web map]: TODO:web map URL
+  - an #link("https://coastal-ca-farm-ponds.s3.us-east-1.amazonaws.com/index.html")[interactive web map]: https://coastal-ca-farm-ponds.s3.us-east-1.amazonaws.com/index.html
   - #link("https://github.com/kielni/coastal-ca-farm-ponds")[R and Python source code]: https://github.com/kielni/coastal-ca-farm-ponds
 ]
 
@@ -289,19 +289,9 @@ The *California Farmland Mapping and Monitoring Program (FMMP)* @cadoc2022fmmp  
 
 The *Watershed Boundary Dataset (WBD)* @usgs2026wbd is a national hydrologic unit dataset produced by the U.S. Geological Survey (USGS). A hydrologic unit is the area of the landscape that drains to a portion of the stream network. The WBD defines the eastern edge of the study area. The coastal area zone extends from the coastline to the crest of the Santa Cruz Mountrains, including all watersheds that drain to the Pacifc Ocean.  WBD data is freely available from USGS through a public map service, with no account required. USGS stopped updating this dataset in 2024; it is superseded by the 3D Hydrography Program. This projecct uses the final WBD, published in 2024.
 
-*National Hydrography Dataset (NHD) flowlines* @usgs2026nhd, also from USGS, is a companion dataset to the WBD. Its flowlines trace streams, rivers, and drainage challens as connected lines. For this study, NHD flowlines show which ponds sit on a mapped stream. NHD data is freely available from USGS through a public map service, with no account required.  USGS stopped updating the NHD in 2023; it is superseded by the 3D Hydrography Program.  This projecct uses the final NHD, published in 2024.
+The *National Hydrography Dataset (NHD) flowlines* @usgs2026nhd dataset, also from USGS, is a companion dataset to the WBD. Its flowlines trace streams, rivers, and drainage challens as connected lines. For this study, NHD flowlines show which ponds sit on a mapped stream. NHD data is freely available from USGS through a public map service, with no account required.  USGS stopped updating the NHD in 2023; it is superseded by the 3D Hydrography Program.  This projecct uses the final NHD, published in 2024.
 
 *Overture Maps* @overture2026 is an open world map from the Overture Maps Foundation, whose mission includes creating reliable, easy-to-use, and interoperable open map data. This study uses Overture road data to calculate a pond's distance to the nearest road, and water features as a second reference for existing mapped ponds. Overture data is freely available as GeoParquet files in public cloud storage on Amazon Web Services and Microsoft Azure, with no account required. Overture pubishes updates monthly.  This project uses Overture release 2026-10-21.0.
-
-== Approach
-
-// Describe cost, access, update frequency, and feasibility of repeating the
-// analysis in the future where relevant. Detailed methods go in the
-// Technical Appendix.
-
-#todo[Plain-language overview of the analysis.]
-
-#todo[Cost, access, update frequency, and repeatability.]
 
 // ---------------------------------------------------------------------------
 // 4. Findings
@@ -374,7 +364,7 @@ The *Watershed Boundary Dataset (WBD)* @usgs2026wbd is a national hydrologic uni
 
 == Workflow
 
-The pipeline consists of R (version 4.6, @rcore2026) functions, documented and run via {targets} @landau2021. A #link("https://github.com/kielni/coastal-ca-farm-ponds/blob/main/_targets.R")[`_targets.R`] file describes each step. The {targets} package keeps track of dependencies and re-runs only steps whose code or inputs changed. Run `make analysis` to execute the full pipeline, including downloading files, filtering data, and building artifacts.
+The pipeline consists of R (version 4.6, @rcore2026) functions, documented and run via {targets} @landau2021. A #link("https://github.com/kielni/coastal-ca-farm-ponds/blob/main/_targets.R")[`_targets.R`] file describes each step. The {targets} package keeps track of dependencies and re-runs only steps whose code or inputs changed. Run `make analysis` to execute the full pipeline, including downloading files, filtering data, and building artifacts. Each section below outlines workflow steps, followed by a list of targets and descriptions.
 
 ==== Study area definition
 
@@ -387,6 +377,7 @@ The study area starts as a bounding box from Half Moon Bay in the north to Santa
   - `fmmp_file` downloads Important Farmland polygons in the study area from the California Department of Conservation, Farmland Mapping and Monitoring Program (FMMP) service
   - `coastal_file` builds the coastal zone: Pacific-draining watersheds within the study counties, from Half Moon Bay to Santa Cruz
   - `farmland_file` filters FMMP farm and grazing land to the coastal zone
+  - `farmland_geojson_file` writes FMMP farm and grazing land as GeoJSON for the web map
 
 ==== Satellite imagery
 

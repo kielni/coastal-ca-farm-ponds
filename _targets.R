@@ -82,6 +82,16 @@ list(
     format = "file"
   ),
 
+  # Farm and grazing land for the web map (web_map/).
+  tar_target(
+    farmland_geojson_file,
+    write_farmland_geojson(
+      "data/derived/coastal_farmland.geojson",
+      farmland_file
+    ),
+    format = "file"
+  ),
+
   # NAIP 2022 imagery dataset, for farm and grazing land areas.
   # This download costs money: it downloads from a requester-pays AWS bucket.
   # It requires AWS credentials that the paws package can use.
@@ -107,7 +117,7 @@ list(
     build_naip_vrt("data/raw/naip/naip_2022.vrt", naip_image_files),
     format = "file"
   ),
-  
+
   # Overture Maps roads, including farm and fire roads, for road access
   tar_target(
     roads_file,
