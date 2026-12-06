@@ -401,7 +401,7 @@ The Normalized Difference Water Index (NDWI) is intended to delineate open water
   gutter: 1em,
   [#figure(
     image("figures/metric_strip_mean_ndwi.png", width: 100%),
-    caption: [Mean NDWI, an index that compares green and near-infrared light to separate open water from land @mcfeeters1996, for each NWI pond and OmniWaterMask area of 300 m² or more. The dashed line at 0 marks the usual boundary between water and land.],
+    caption: [Mean NDWI @mcfeeters1996, for NWI ponds and OmniWaterMask areas (≥ 300 m²). The dashed line at 0 marks the usual boundary between water and land.],
   ) <fig-ndwi>],
   [#figure(
     table(
@@ -470,7 +470,7 @@ NHD flowlines trace the paths that water follows, which indicates whether a pond
 // 
 == Review larger ponds to plan outreach
 
-Ponds of a quarter acre (1,012 m²) or more are more likely to be suitable for aquaculture @conte2000. Nearby road access is important for visits, stocking, monitoring, and harvests. In the catalog, 54 ponds cover at least a quarter acre and are within 50 m of a road. @tbl-priority lists them by catalog page. Review pond photos and details in the #link("https://github.com/kielni/coastal-ca-farm-ponds/blob/main/docs/pond_catalog.pdf")[pond catalog] to plan outreach with partners and landowners.
+Ponds of a quarter acre (1,012 m²) or more are more likely to be suitable for aquaculture @conte2000. Nearby road access is important for visits, stocking, monitoring, and harvests. In the pond catalog, 54 ponds cover at least a quarter acre and are within 50 m of a road; @tbl-priority lists them by catalog page. Review pond photos and details in the #link("https://github.com/kielni/coastal-ca-farm-ponds/blob/main/docs/pond_catalog.pdf")[pond catalog] to plan outreach with partners and landowners.
 
 #figure(
   kind: table,
@@ -516,16 +516,13 @@ Ponds of a quarter acre (1,012 m²) or more are more likely to be suitable for a
   caption: [Priority ponds by pond catalog page; each page shows eight nearby ponds. Bold numbers mark priority ponds: at least 0.25 acres (1,012 m²), within 50 m of a road, and visually confirmed with 2022 imagery. Blue rows highlight pages where half or more of the ponds meet these criteria.],
 ) <tbl-priority>
 
-== Share 
+== Share pond catalog and web map
 
-the catalog with partners, agencies and land managers, in the format each needs: PDF, web map or GIS files
-
+Share the pond catalog PDF, web map, and/or GIS files with partners, local agencies, and land managers. These people may be familiar with some or all of the ponds, and can suggest additional criteria for prioritizing ponds for aquaculture projects.
 
 == Next Steps
 
-; visit to collect data on depth and suitable not available from imagery.
-
-
+Water quality is key to successfully raising rainbow trout @personleruyet2008, but can't be assessed via imagery or spatial datasets. Schedule site visits with interested landowners to record depth, summer water temperature, and dissolved oxygen. During a visit, gather information about the pond's water source and current uses. Where summer temperatures are too warm for trout, warm-water species on the state's approved list may be good candidates for aquaculture @cdfg2011. 
 
 // ---------------------------------------------------------------------------
 // 6. Limitations and Risks
@@ -536,13 +533,16 @@ the catalog with partners, agencies and land managers, in the format each needs:
 
 // State plainly what the analysis cannot support, where uncertainty is
 // highest, and how that should affect the client's use of the results.
+*Imagery is from a single day in 2022.* Both the automated water detection and visual review use imagery flown May 18-19, 2022. Some ponds that hold water in May may be dry by October, but Sentinel-2 imagery resolution is too coarse to reliably classify small ponds as seasonal or perennial.
 
-#todo[What the analysis cannot support.]
+*Catalog may miss ponds.* The analysis includes only ponds in NWI dataset or detected by OWM from May 2022 imagery. It also limits results to farm or grazing lands defined by 2022 FMMP  categorization. The catalog is a starting point for outreach, not a complete list.
 
-#todo[Where uncertainty is highest, and how that affects use of the results.]
+*Sources may not be fully independent.* OmniWaterMask uses existing map data from OpenStreetMap as one of its inputs @wright2025. OpenStreetMap data may have been sourced from existing datasets, including NWI.
+
+*Aquaculture suitability not measured.* The presence of a pond in the catalog does not mean it is suitable for aquaculture. It also does not say anything about who owns the land, if they are interested in aquaculture, or whether they need or have any required permits related to this type of project.
 
 // ---------------------------------------------------------------------------
-// References (not counted toward length)
+// References 
 // ---------------------------------------------------------------------------
 
 #pagebreak()
