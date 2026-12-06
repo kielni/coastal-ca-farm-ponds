@@ -13,7 +13,7 @@ from ..palette import COUNTY_LINE, TRANSPARENT
 
 counties = Layer(
     id="study_counties",
-    name="Counties",
+    name="County boundaries",
     type="vector",
     datasource="data/raw/counties.gpkg",
     source_description="San Mateo and Santa Cruz county boundaries",

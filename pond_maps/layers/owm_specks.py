@@ -8,9 +8,8 @@ tiles with the most farmland: 11,418, of which 8,914 are under 10 m²
 (November 2026). Keeps every contiguous area, with no minimum, and its
 area (`area_m2`).
 
-Also defines the NAIP layers for the same tile (true and false color) and
-an outline-only copy of the farmland layer, for maps that show the specks
-over the imagery.
+Also defines the NAIP layers for the same tile (true color, false color and
+color infrared), for maps that show the specks over the imagery.
 """
 
 import logging
@@ -26,24 +25,20 @@ from alidade.models import (
     Rule,
     RuleRenderer,
     SimpleFill,
-    SingleSymbol,
     Symbol,
 )
-from shapely.geometry import box
+from rasterio.features import shapes
+from shapely.geometry import shape
 
 from ..palette import (
-    NON_FARMLAND_SHADE,
     SPECK_100,
     SPECK_300,
     SPECK_500,
     SPECK_1000,
     SPECK_LARGEST,
     TRANSPARENT,
-    WHITE,
 )
 from ..util import CRS
-from .farm_owm_water import water_areas
-from .farmland import farmland
 
 log = logging.getLogger(__name__)
 
@@ -51,8 +46,18 @@ SPECK_TILE = "ca_m_3712246_ne_10_060_20220519"
 
 
 def build_owm_specks(layer: BoundLayer) -> None:
-    """Polygonize one tile's water mask with no minimum area."""
-    areas = water_areas(layer.raw_path).to_crs(CRS)
+    """Polygonize one tile's water mask with no minimum area.
+
+    Water pixels (value 1) that touch along an edge form one polygon.
+    """
+    with rasterio.open(layer.raw_path) as src:
+        band = src.read(1)
+        polygons = [
+            shape(geometry)
+            for geometry, _ in shapes(band, mask=band == 1, transform=src.transform)
+        ]
+        mask_crs = src.crs
+    areas = gpd.GeoDataFrame(geometry=polygons, crs=mask_crs).to_crs(CRS)
     areas["area_m2"] = areas.area.round(2)
     layer.path.parent.mkdir(parents=True, exist_ok=True)
     areas.to_file(layer.path, driver="GPKG")
@@ -147,73 +152,4 @@ naip_cir = naip_false_color.model_copy(
         "name": "NAIP 2022 (color infrared)",
         "visible": True,
     }
-)
-
-# Same data as farmland, drawn as outlines over the imagery.
-farmland_outline = farmland.model_copy(
-    update={
-        "renderer": RuleRenderer(
-            rules_key="land_use",
-            rules=[
-                Rule(
-                    key="farm_or_grazing",
-                    label="Farm and grazing land",
-                    filter="\"land_use\" != 'water'",
-                    symbol_index=0,
-                )
-            ],
-            symbols=[
-                Symbol(
-                    type="fill",
-                    layers=[
-                        SimpleFill(
-                            color=TRANSPARENT,
-                            outline_color=WHITE,
-                            outline_width=0.6,
-                        )
-                    ],
-                )
-            ],
-        )
-    }
-)
-
-
-def build_non_farmland(layer: BoundLayer) -> None:
-    """Write the speck tile's footprint minus farm and grazing land."""
-    (farmland_layer,) = layer.inputs
-    with rasterio.open(layer.raw_path) as src:
-        footprint = box(*src.bounds)
-    farm = gpd.read_file(farmland_layer.path).to_crs(CRS)
-    farm = farm[farm["land_use"] != "water"]
-    outside = footprint.difference(farm.union_all())
-    gdf = gpd.GeoDataFrame(geometry=[outside], crs=CRS)
-    layer.path.parent.mkdir(parents=True, exist_ok=True)
-    gdf.to_file(layer.path, driver="GPKG")
-    log.info(
-        f"non_farmland: {outside.area / 1e6:.1f} km² of {footprint.area / 1e6:.1f} "
-        f"km² on {SPECK_TILE} is not farm or grazing land"
-    )
-
-
-# Light gray over everything that isn't farm or grazing land, so the speck
-# maps show which specks the farmland rule keeps.
-non_farmland = Layer(
-    id="non_farmland_shade",
-    name="Not farm or grazing land",
-    type="vector",
-    inputs=[farmland],
-    raw_file=f"data/raw/naip/{SPECK_TILE}.tif",
-    source_description="NAIP tile footprint, for the shaded area's extent",
-    source_origin="NAIP 2022 tile footprint minus FMMP 2022 farm and grazing land",
-    datasource="data/derived/non_farmland.gpkg",
-    crs=CRS,
-    geometry_type="Polygon",
-    renderer=SingleSymbol(
-        symbol=Symbol(
-            type="fill",
-            layers=[SimpleFill(color=NON_FARMLAND_SHADE, outline_color=TRANSPARENT)],
-        )
-    ),
-    action=PythonAction(fn=build_non_farmland),
 )

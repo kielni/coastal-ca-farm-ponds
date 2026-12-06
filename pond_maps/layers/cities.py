@@ -71,6 +71,7 @@ cities = Layer(
             ],
         )
     ),
-    label=Label(field="name", halo_color=WHITE),
+    # 16 pt in QGIS, 8 pt in the PNG (alidade halves label sizes).
+    label=Label(field="name", font_size=16.0, halo_color=WHITE),
     action=PythonAction(fn=build_cities),
 )

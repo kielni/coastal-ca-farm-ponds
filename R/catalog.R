@@ -586,9 +586,10 @@ write_catalog_index_panel <- function(
       data = dots,
       ggplot2::aes(X, Y),
       fill = dots$color,
+      color = "black",
       shape = 21,
       size = 1.6,
-      stroke = 0.2
+      stroke = 0.5
     ) +
     ggrepel::geom_label_repel(
       data = labels,
@@ -656,8 +657,9 @@ write_catalog_index_maps <- function(
   towns,
   first_page
 ) {
-  # ColorBrewer Paired, 11 colors. https://colorbrewer2.org
-  palette <- scales::pal_brewer(palette = "Paired")(11)
+  # ColorBrewer Paired, first 10 colors: five light/dark hue pairs, without
+  # the light yellow, which vanishes on the gray map. https://colorbrewer2.org
+  palette <- scales::pal_brewer(palette = "Paired")(10)
   counties <- sf::st_transform(counties, sf::st_crs(ponds))
   ponds <- ponds |>
     # Nearest county, so a pond on the shoreline still gets one.

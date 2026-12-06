@@ -7,14 +7,18 @@ be offset by a few meters, and an exact outline drawn on offset imagery
 hides the water edge it should show; a box marks where to look and leaves
 the pond and its edge in view in both years.
 
-  - `nwi_pond_boxes`: NWI farm ponds and lakes (layers/farm_wetlands.py),
-    dotted cyan.
+The R pipeline (make analysis) writes the data these layers box and label:
+
+  - `nwi_pond_boxes`: NWI farm ponds and lakes (data/derived/farm_wetlands.gpkg,
+    `build_farm_wetlands()` in R/nwi.R), dotted cyan.
   - `owm_300_boxes`: OmniWaterMask areas of 300 m² or more (OWM-300;
-    R/shape_measures.R writes data/derived/owm_300_shapes.gpkg), yellow.
+    data/derived/farm_owm_300.gpkg, `filter_farm_owm()` in
+    R/omni_water_mask.R), yellow.
   - Where a cyan and a yellow box overlap, both datasets map the pond.
-  - `pond_id_labels`: the farm_pond_sources points inside the 2018 tile,
-    labeled with `pond_id`, so a pond on screen matches a row in the
-    ratings file and the attribute table lists only ponds to review.
+  - `pond_id_labels`: the pond candidates (data/derived/pond_candidates_all.gpkg,
+    `build_pond_candidates()` in R/metrics.R) inside the 2018 tile, labeled
+    with `pond_id`, so a pond on screen matches a row in the ratings file
+    and the attribute table lists only ponds to review.
 """
 
 import logging
@@ -36,17 +40,13 @@ from shapely.geometry import box
 
 from ..palette import BOX_NWI, BOX_OWM, POND_ID_LABEL, TRANSPARENT
 from ..util import CRS
-from .farm_pond_sources import farm_pond_sources
-from .farm_wetlands import farm_wetlands
-from .owm_300_shapes import owm_300_shapes
 
 log = logging.getLogger(__name__)
 
 
 def build_pond_boxes(layer: BoundLayer) -> None:
-    """Replace each input polygon with its bounding box."""
-    (polygons_layer,) = layer.inputs
-    polygons = gpd.read_file(polygons_layer.path).to_crs(CRS)
+    """Replace each polygon of the raw file with its bounding box."""
+    polygons = gpd.read_file(layer.raw_path).to_crs(CRS)
     boxes = polygons.set_geometry(polygons.envelope)
     layer.path.parent.mkdir(parents=True, exist_ok=True)
     boxes.to_file(layer.path, driver="GPKG")
@@ -74,7 +74,7 @@ nwi_pond_boxes = Layer(
     id="nwi_pond_boxes",
     name="NWI ponds (bounding box)",
     type="vector",
-    inputs=[farm_wetlands],
+    raw_file="data/derived/farm_wetlands.gpkg",
     datasource="data/derived/nwi_pond_boxes.gpkg",
     crs=CRS,
     geometry_type="Polygon",
@@ -88,7 +88,7 @@ owm_300_boxes = Layer(
     id="owm_300_boxes",
     name="OmniWaterMask 300 m² or more (bounding box)",
     type="vector",
-    inputs=[owm_300_shapes],
+    raw_file="data/derived/farm_owm_300.gpkg",
     datasource="data/derived/owm_300_boxes.gpkg",
     crs=CRS,
     geometry_type="Polygon",
@@ -98,32 +98,32 @@ owm_300_boxes = Layer(
 
 
 def build_pond_id_labels(layer: BoundLayer) -> None:
-    """Keep the farm_pond_sources points inside the NAIP 2018 tile."""
-    (ponds_layer,) = layer.inputs
-    ponds = gpd.read_file(ponds_layer.path).to_crs(CRS)
-    with rasterio.open(layer.raw_path) as src:
+    """Write a point for each pond candidate inside the NAIP 2018 tile."""
+    ponds = gpd.read_file(layer.raw_path).to_crs(CRS)
+    points = ponds.set_geometry(ponds.representative_point())
+    # The NAIP 2018 tile the review covers.
+    with rasterio.open("data/raw/naip_2018/ca_m_3712246_ne_10_060_20180804.tif") as src:
         footprint = box(*src.bounds)
-    inside = ponds[ponds.within(footprint)]
+    inside = points[points.within(footprint)]
     layer.path.parent.mkdir(parents=True, exist_ok=True)
     inside.to_file(layer.path, driver="GPKG")
-    by_source = inside["source"].value_counts()
+    by_source = inside["sources"].value_counts()
     log.info(
         f"pond_id_labels: {len(inside)} of {len(ponds)} ponds inside the "
         f"2018 tile: {by_source.get('both', 0)} both, "
-        f"{by_source.get('nwi_only', 0)} NWI only, "
-        f"{by_source.get('owm_only', 0)} OmniWaterMask only"
+        f"{by_source.get('NWI only', 0)} NWI only, "
+        f"{by_source.get('OWM only', 0)} OmniWaterMask only"
     )
 
 
-# The farm_pond_sources points inside the 2018 tile only, so the attribute
-# table lists just the ponds to review; no marker, so only the label shows
-# and the pond stays in view.
+# The pond candidates inside the 2018 tile only, so the attribute table
+# lists just the ponds to review; no marker, so only the label shows and the
+# pond stays in view.
 pond_id_labels = Layer(
     id="pond_id_labels",
     name="Pond ids (2018 tile)",
     type="vector",
-    inputs=[farm_pond_sources],
-    raw_file="data/raw/naip_2018/ca_m_3712246_ne_10_060_20180804.tif",
+    raw_file="data/derived/pond_candidates_all.gpkg",
     datasource="data/derived/pond_id_labels.gpkg",
     crs=CRS,
     geometry_type="Point",

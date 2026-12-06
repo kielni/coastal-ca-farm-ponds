@@ -27,7 +27,6 @@ __all__ = [
     "NHD_INTERMITTENT",
     "NHD_PERENNIAL",
     "NHD_PIPELINE",
-    "NON_FARMLAND_SHADE",
     "NWI_DEEPWATER",
     "NWI_EMERGENT",
     "NWI_ESTUARINE",
@@ -39,7 +38,6 @@ __all__ = [
     "OVERTURE_POND",
     "OVERTURE_RESERVOIR",
     "OVERTURE_WATER",
-    "OWM_WATER",
     "POND_BOTH",
     "POND_ID_LABEL",
     "POND_NWI_ONLY",
@@ -96,18 +94,16 @@ OVERTURE_RESERVOIR = Color.from_hex("#6a3d9a")
 OVERTURE_LAKE = Color.from_hex("#08306b")
 OVERTURE_WATER = Color.from_hex("#a6cee3")
 
-# Farm pond source agreement (source); see layers/farm_pond_sources.py.
+# Farm pond source agreement (source); see layers/pond_sources.py.
 # Saturated hues that stand out on the light map and differ from each other
 # in hue and lightness: magenta (NWI only), orange (OmniWaterMask only),
 # blue (both, the likeliest ponds, so the one class drawn as water). Avoids
 # red (reads as bad), purple (matches COASTAL_LINE) and green (matches
-# FMMP_FARMLAND). Marker shapes in layers/farm_pond_sources.py separate the
+# FMMP_FARMLAND). Marker shapes in layers/pond_sources.py separate the
 # classes too.
 POND_NWI_ONLY = Color.from_hex("#c51b7d")
 POND_OWM_ONLY = Color.from_hex("#e66101")
 POND_BOTH = Color.from_hex("#0066ff")
-# OmniWaterMask water areas: bright blue, distinct from OVERTURE_POND and NWI_POND.
-OWM_WATER = Color.from_hex("#0066ff")
 # OmniWaterMask specks by size, as outlines over NAIP imagery (owm_specks).
 # Bright, saturated hues for contrast with green and brown imagery.
 SPECK_100 = WHITE  # under 100 m²; red vanished on color infrared
@@ -130,8 +126,6 @@ BOX_OWM = Color.from_hex("#ffff33")
 # distinct from both box colors; alidade writes no label halo to QGIS, so a
 # dark color vanishes there.
 POND_ID_LABEL = WHITE
-# Light gray, semi-transparent, over land that isn't farm or grazing land.
-NON_FARMLAND_SHADE = Color.from_hex("#d9d9d9", alpha=170)
 # Sentinel-2 pixel-scale detail maps (layers/sentinel.py): outlines over
 # Sentinel-2 and NAIP imagery in the same bright hues as the pond boxes:
 # yellow for the filtered ponds, cyan for rainy-season Sentinel water,

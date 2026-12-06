@@ -3,11 +3,7 @@ from alidade.models import Extent, Map
 from .layers.cities import cities
 from .layers.coastal_watersheds import coastal_watersheds
 from .layers.counties import counties
-from .layers.farm_overture_water import farm_overture_water
-from .layers.farm_owm_water import farm_owm_water
-from .layers.farm_pond_sources import farm_pond_sources
-from .layers.farmland import farmland
-from .layers.farmland_buffer import farmland_buffer
+from .layers.farmland import farmland_context
 from .layers.naip_years import (
     naip_2016_cir,
     naip_2016_true_color,
@@ -19,15 +15,14 @@ from .layers.naip_years import (
 from .layers.nhd_flowlines import nhd_flowlines
 from .layers.owm_300_shapes import owm_300_shapes
 from .layers.owm_specks import (
-    farmland_outline,
     naip_cir,
     naip_false_color,
     naip_true_color,
-    non_farmland,
     owm_specks,
     owm_specks_300,
 )
 from .layers.pond_boxes import nwi_pond_boxes, owm_300_boxes, pond_id_labels
+from .layers.pond_sources import pond_sources
 from .layers.sentinel import (
     filtered_ponds,
     naip_2022_true_color,
@@ -44,47 +39,40 @@ from .layers.watersheds import watersheds
 from .util import CRS, EXTENT
 
 map_study_area = Map(
-    id="pond_maps",
-    title="Farm Ponds",
+    id="study_area",
+    title="Study area",
     crs=CRS,
     extent=EXTENT,
+    legend_loc="upper right",
+    scale_bar=True,
+    north_arrow=True,
+    north_arrow_loc="lower left",
     layers=[
         cities,
         study_area_limits,
         study_area_box,
         counties,
         watersheds,
-        farmland,
+        farmland_context,
         coastal_watersheds,
     ],
 )
 
-map_wetlands = Map(
-    id="pond_maps",
-    title="Farm Ponds",
+map_pond_sources = Map(
+    id="pond_sources",
+    title="Pond candidates by source",
     crs=CRS,
     # No extent: alidade fits the map to the visible layers (the coastal
     # zone) plus 5% padding, instead of the full two-county EXTENT. The
     # coastal zone runs northwest to southeast, leaving the top right empty
-    # for the legend.
+    # for the legend and the bottom left for the north arrow.
     legend_loc="upper right",
-    # Wetlands in full color on top; muted farmland and the coastal zone
-    # (coastline and eastern ridge limit) plus north/south limits as context.
-    layers=[
-        farm_pond_sources,
-        study_area_limits,
-        coastal_watersheds,
-        # Hidden; listed so alidade-build builds them: farmland_buffer for
-        # the NAIP download, farm_overture_water for the R pipeline,
-        # farm_owm_water (already drawn in farm_pond_sources) for both, and
-        # the pond boxes and ids for map_naip_2018_2022.
-        farmland_buffer,
-        farm_overture_water,
-        farm_owm_water.model_copy(update={"visible": False}),
-        nwi_pond_boxes.model_copy(update={"visible": False}),
-        owm_300_boxes.model_copy(update={"visible": False}),
-        pond_id_labels.model_copy(update={"visible": False}),
-    ],
+    scale_bar=True,
+    north_arrow=True,
+    north_arrow_loc="lower left",
+    # Pond candidates on top; the coastal zone (coastline and eastern ridge
+    # limit) plus north/south limits as context.
+    layers=[pond_sources, study_area_limits, coastal_watersheds],
 )
 
 # OmniWaterMask water areas by size over NAIP tile ca_m_3712246_ne, to help
@@ -114,27 +102,22 @@ map_specks_300 = map_specks.model_copy(
 # used as a reference size, not a cutoff), 138 of them, from
 # find_speck_window() in claude.py (500 m grid aligned to the tile corner,
 # 2026-11-14). The whole square is one FMMP Grazing Land polygon.
-map_speck_detail = Map(
-    id="speck_detail",
+map_specks_detail = Map(
+    id="specks_detail",
     title="OmniWaterMask Water Areas, 500 m Detail",
     crs=CRS,
     extent=Extent(xmin=560670, ymin=4136060, xmax=561170, ymax=4136560, crs=CRS),
-    # Shading sits above the imagery and below the specks and outlines.
-    layers=[
-        owm_specks,
-        farmland_outline,
-        non_farmland,
-        naip_false_color,
-        naip_true_color,
-    ],
+    scale_bar=True,
+    north_arrow=True,
+    layers=[owm_specks, naip_false_color, naip_true_color],
 )
 
 # The same 500 m square, showing only water areas of 300 m² or more.
-map_speck_detail_300 = map_speck_detail.model_copy(
+map_specks_detail_300 = map_specks_detail.model_copy(
     update={
-        "id": "speck_detail_300",
+        "id": "specks_detail_300",
         "title": "OmniWaterMask Water Areas of 300 m² or More, 500 m Detail",
-        "layers": [owm_specks_300, *map_speck_detail.layers[1:]],
+        "layers": [owm_specks_300, *map_specks_detail.layers[1:]],
     }
 )
 
@@ -195,12 +178,12 @@ map_naip_2018_2022 = Map(
 )
 
 # Filtered ponds by whether Sentinel-2 OmniWaterMask water overlaps them, in
-# the style of map_wetlands.
+# the style of map_pond_sources.
 map_sentinel = Map(
     id="sentinel",
     title="Filtered Ponds and Sentinel-2 Water",
     crs=CRS,
-    # No extent: fit to the visible layers, as map_wetlands does.
+    # No extent: fit to the visible layers, as map_pond_sources does.
     legend_loc="upper right",
     layers=[
         sentinel_pond_sources,
@@ -237,7 +220,8 @@ map_sentinel_pixels_500 = Map(
 map_sentinel_pixels_2000 = map_sentinel_pixels_500.model_copy(
     update={
         "id": "sentinel_pixels_2000",
-        "title": "Sentinel-2 Pixels: 2,045 m² Pond (p_555550_4133670)",
+        "title": "Sentinel-2: 2,045 m² Pond",
+        "scale_bar": True,
         "extent": Extent(xmin=555400, ymin=4133520, xmax=555700, ymax=4133820, crs=CRS),
     }
 )
@@ -255,7 +239,7 @@ map_streams = Map(
     id="streams",
     title="Filtered Ponds and NHD Flowlines",
     crs=CRS,
-    # No extent: fit to the visible layers, as map_wetlands does.
+    # No extent: fit to the visible layers, as map_pond_sources does.
     legend_loc="upper right",
     layers=[filtered_ponds, nhd_flowlines, study_area_limits, coastal_watersheds],
 )
@@ -270,14 +254,14 @@ sentinel_maps = [
 speck_maps = [
     map_specks,
     map_specks_300,
-    map_speck_detail,
-    map_speck_detail_300,
+    map_specks_detail,
+    map_specks_detail_300,
     map_owm_300_shapes,
 ]
 
 maps = [
     map_study_area,
-    map_wetlands,
+    map_pond_sources,
     map_naip_2018_2022,
     map_streams,
     *sentinel_maps,
@@ -285,8 +269,7 @@ maps = [
     *[cir_version(speck_map) for speck_map in speck_maps],
 ]
 # make build only builds the layers of spec and writes only spec to
-# output/project.qgs; map_wetlands holds farm_owm_water, which also writes
-# the OWM-300 polygons. Set to map_naip_2018_2022 for the 2018 review in
-# QGIS; set back to map_wetlands to rebuild the pond layers. Set to
-# map_sentinel to build sentinel_pond_sources.
-spec = map_sentinel
+# output/project.qgs. Set to map_naip_2018_2022 for the 2018 review in
+# QGIS (it builds the pond boxes and ids), to map_pond_sources to build
+# pond_sources, and to map_sentinel to build sentinel_pond_sources.
+spec = map_pond_sources

@@ -16,7 +16,7 @@ The R pipeline (R/sentinel.R, make analysis) writes the data:
     10N), within about a meter of the project CRS.
 
 `sentinel_pond_sources` is the only layer built here: one point per pond,
-classed like layers/farm_pond_sources.py. A filtered pond and a Sentinel
+classed like layers/pond_sources.py. A filtered pond and a Sentinel
 water area match when they intersect, in either season, the same rule as
 R's `write_sentinel_overlap()`. Sentinel water areas from both seasons that
 match no filtered pond merge where they overlap, so one water area found in
@@ -105,7 +105,7 @@ filtered_ponds = Layer(
 
 sentinel_owm_rainy = Layer(
     id="sentinel_owm_rainy",
-    name="Sentinel-2 water, rainy season (2026-03-24)",
+    name="Sentinel-2 water, rainy season",
     type="vector",
     source_description="OmniWaterMask water areas of 300 m² or more",
     source_origin="R/sentinel.R, OmniWaterMask 0.7.0b1 on Sentinel-2 (10 m)",
@@ -118,7 +118,7 @@ sentinel_owm_rainy = Layer(
 sentinel_owm_dry = sentinel_owm_rainy.model_copy(
     update={
         "id": "sentinel_owm_dry",
-        "name": "Sentinel-2 water, dry season (2026-10-15)",
+        "name": "Sentinel-2 water, dry season",
         "datasource": "data/derived/sentinel_owm_dry.gpkg",
         "renderer": outline_renderer(SENTINEL_WATER_DRY),
     }
@@ -207,7 +207,7 @@ def build_sentinel_pond_sources(layer: BoundLayer) -> None:
 
 
 # (source value, legend label, marker color, QGIS marker shape), in the
-# colors and shapes of layers/farm_pond_sources.py; listed bottom to top in
+# colors and shapes of layers/pond_sources.py; listed bottom to top in
 # draw order so the single-source points draw over the matched ones.
 _CLASSES = [
     ("both", "Filtered pond and Sentinel-2 water", POND_BOTH, "cross_fill"),

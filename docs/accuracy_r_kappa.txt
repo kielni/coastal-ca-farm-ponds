@@ -1,0 +1,32 @@
+			Accuracy Assessment
+LOCATION: temp_location				Sat Nov 28 15:01:56 2026
+MASK: none
+MAPS: MAP1 = (untitled) (rast_6b0b5d602ac853 in PERMANENT)
+      MAP2 = (untitled) (rast_6b0b5d602abef2 in PERMANENT)
+
+Error Matrix (MAP1: reference, MAP2: classification)
+Panel #1 of 1
+			  MAP1
+     cat#	1	2	Row Sum
+ M     1	141	83	224
+ A     2	5	39	44
+Col Sum		146	122	268
+
+
+Cats	% Commission	% Omission	Estimated Kappa
+1	37.053571	3.424658	0.186036
+2	11.363636	68.032787	0.791407
+
+Kappa		Kappa Variance	MCC
+0.301256	0.005057	0.383706
+
+Obs Correct	Total Obs	% Observed Correct
+180		268		67.164179
+
+MAP1 Category Description
+1:  (no description)
+2:  (no description)
+
+MAP2 Category Description
+1:  (no description)
+2:  (no description)

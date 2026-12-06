@@ -48,7 +48,7 @@ def build_watersheds(layer: BoundLayer) -> None:
 
 watersheds = Layer(
     id="wbd_watersheds",
-    name="Watersheds (HU12)",
+    name="Watershed",
     type="vector",
     inputs=[coastal_watersheds],
     raw_file="data/raw/watersheds.gpkg",

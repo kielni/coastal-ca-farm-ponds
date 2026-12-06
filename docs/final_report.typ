@@ -167,8 +167,8 @@ Professor Anne Kapuscinski recently worked with Cascade Ranch on a project that 
 This project combines data from several sources to produce a pond catalog accessible accessible to researchers, restoration partners, and landowners. Automated water detection on high-resolution aerial imagery finds candidate farm ponds across the study area. After filtering to remove noise, a visual review confirms pond candidates. The project adds supporting details about each pond, including its type from the federal wetland map, its distance to the nearest road, and its connection to mapped streams. A PDF catalog, an interactive web map, and GIS files make the results broadly usable by a wide audience.
 
 #callout(title: "Key findings")[
-  - Identified *141 ponds* on farm or grazing land in the study area. 
-  - Existing maps are split and incomplete, and require GIS software to use; *21 ponds* do not appear on existing maps (National Wetlands Inventory, OpenStreetMap).
+  - *141 ponds* sit on farm or grazing land in the study area. 
+  - Existing maps are incomplete and difficult to access without GIS expertise. *21 ponds* do not appear on existing maps (National Wetlands Inventory, OpenStreetMap).
   - Road access is good: *100 ponds are within 100m of a road.*
   - About half of the ponds sit on a mapped stream, mostly dams across seasonal drainages.
 ]
@@ -243,7 +243,7 @@ The Pacific Ocean forms the western boundary of the study area. The eastern edge
 
 // TODO: final study area map
 #figure(
-  image("figures/study_area.png", width: 100%),
+  image("figures/map_study_area.png", width: 100%),
   caption: [Study area: farm and grazing land within the Pacific-draining watersheds of San Mateo and Santa Cruz counties, between Half Moon Bay and Santa Cruz. Sources: California Department of Conservation; U.S. Geological Survey Watershed Boundary Dataset.],
 ) <fig-study-area>
 
@@ -297,21 +297,139 @@ The *National Hydrography Dataset (NHD) flowlines* @usgs2026nhd dataset, also fr
 // 4. Findings
 // ---------------------------------------------------------------------------
 
+
 = Findings
 
-// Maps, charts, and tables with captions that stand on their own. Highlight
-// what matters most to the client's decision. Report accuracy and confidence
-// in terms the client can interpret.
+// Present results through well-designed maps, charts, and tables, with captions that stand on their own. Highlight what matters most to the client's decision. Report accuracy and confidence in terms the client can interpret.
 
-#todo[Finding 1.]
+== Existing maps are incomplete
 
-#todo[Accuracy and confidence, in terms the client can interpret.]
+Existing maps are incomplete and difficult to access without GIS expertise. 
+
+*21 ponds* do not appear on existing maps (National Wetlands Inventory, OpenStreetMap).
+
+#figure(
+  image("figures/map_pond_sources.png", width: 100%),
+  caption: [Pond candidates by source, before visual review: found by both NWI and OmniWaterMask (blue), NWI only (pink) and OmniWaterMask only (orange, 300 m² or more).],
+) <fig-sources>
+
+TODO: why so many NWI only?
+
+== Automated water detection is noisy
+/*   - automated water detection is noisy: specks map */
+
+#figure(
+  image("figures/map_specks_detail.png", width: 100%),
+  caption: [Many small patches labeled as water by OmniWaterMask are more likely tree shadows. Source: NAIP 2022 imagery.],
+) <fig-specks>
+
+
+#figure(
+  image("figures/area_agreement.png", width: 100%),
+  caption: [Area of each pond candidate by source, on a log scale. Each dot is one candidate; hollow dots failed the shape rules. OmniWaterMark identified many smaller pond candidates that were not included in the dataset.]
+) <fig-area>
+
+== Metrics are useful but not definitive
+/* 
+  - metrics are useful but not definitive: visual review examples
+    - area dot chart
+    - share after opening dot chart
+    - elongation dot chart
+    - visual review miss: excluded by metrics, rated pond
+
+*/
+
+#figure(
+  image("figures/metric_strip_share_after_opening.png", width: 100%),
+  caption: [Share of each candidate's area left after a 5 m opening, for NWI ponds and OmniWaterMask areas of 300 m² or more. The dashed line marks the 60% threshold.],
+) <fig-share>
+
+#figure(
+  image("figures/metric_strip_elongation.png", width: 100%),
+  caption: [Elongation (length over width of the minimum rotated rectangle) for each pond candidate, log scale. The dashed line marks the threshold of 4.],
+) <fig-elongation>
+
+
+== 141 farm ponds on farm or grazing land
+
+#figure(
+  image("figures/catalog_cards.png", width: 100%),
+  caption: [Overview map and pond cards, from the pond catalog.],
+) <fig-catalog-cards>
+
+#block(breakable: false)[
+  *San Mateo County farm ponds*
+#figure(
+  image("figures/index_san_mateo.jpg", width: 60%),
+  caption: [San Mateo County farm ponds. Numbers are pond catalog page numbers.],
+) <fig-san-mateo-county>
+]
+
+#block(breakable: false)[
+  *Santa Cruz County farm ponds*
+#figure(
+  image("figures/index_santa_cruz.jpg", width: 70%),
+  caption: [Santa Cruz County farm ponds. Numbers are pond catalog page numbers.],
+) <fig-santa-cruz-county>
+]
+
+== Satellite imagery applicable only to larger ponds
+/*
+  - Satellites confirm year-round water only for larger ponds
+    - sentinel table
+    - sentinel zoom
+*/
+
+
+#figure(
+  image("figures/sentinel_detection_by_size.png", width: 85%),
+  caption: [Sentinel-2 water detection by pond area, using rainy season (3/24/2026) and dry season (10/15/2026) imagery. Sentinel-2's 10 m pixels cannot resolve ponds under 1,000 m².],
+) <fig-sentinel-area>
+TODO: pond count, title
+
+#figure(
+  image("figures/map_sentinel_pixels_2000.png", width: 62%),
+  caption: [Sentinel-2 detail view of a 2,045 m² pond (yellow outline). Rainy-season water (cyan) covers only a few 10 m pixels inside the pond; most pixels mix water and land.],
+) <fig-pixels>
+
+
+
+
+
+== Road access is good
+/*
+    - road access table
+  - Road access is good: *100 ponds are within 100m of a road.*
+*/
+#figure(
+  table(
+    columns: (1.6fr, 1fr, 1fr, 1fr),
+    align: (left, right, right, right),
+    table.header[Nearest road type][Ponds][Within 50 m][Within 100 m],
+    [Farm track], [73], [], [],
+    [Local road], [69], [], [],
+    [Major road], [7], [], [],
+    [Highway], [10], [], [],
+    [All catalog ponds], [159], [89], [112],
+    table.hline(stroke: 1pt + brand),
+  ),
+  caption: [Road access for the 159 catalog ponds: the type of the nearest mapped road and the number of ponds within 50 m and 100 m of any mapped road. Source: Overture Maps transportation theme, release 2026-10-21.0.],
+) <tbl-roads>
+TODO: update for confirmed ponds (141)
+
+== Stream connections
+/*
+  - About half of the ponds sit on a mapped stream, mostly dams across seasonal drainages.
+
+*/
+
 
 // ---------------------------------------------------------------------------
 // 5. Recommendations
 // ---------------------------------------------------------------------------
 
 = Recommendations
+
 
 // Specific, prioritized, actionable, and tied to findings. Include options,
 // tradeoffs, and next steps (monitoring plans, targeted field verification,
@@ -328,6 +446,7 @@ The *National Hydrography Dataset (NHD) flowlines* @usgs2026nhd dataset, also fr
 // ---------------------------------------------------------------------------
 // 6. Limitations and Risks
 // ---------------------------------------------------------------------------
+
 
 = Limitations and Risks
 
