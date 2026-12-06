@@ -258,8 +258,7 @@ filter_pond_candidates <- function(
 #' @param candidates_file Path to the GeoPackage from
 #'   [build_pond_candidates()], for the area agreement chart.
 #' @param max_elongation,min_ndwi,min_share_after_opening The pond rule
-#'   thresholds, drawn on the elongation, mean NDWI and share after opening
-#'   strips.
+#'   thresholds, drawn on the elongation and share after opening strips.
 #' @param opening_radius Radius [write_metrics()] used for
 #'   `share_after_opening`, in meters, for the chart title.
 #' @return Paths of the charts (`metric_strip_<metric>.png` and
@@ -315,9 +314,11 @@ write_charts <- function(
     values,
     "mean_ndwi",
     title = "Mean NDWI",
-    axis = "Mean NDWI (−1 to 1)",
+    axis = "Mean NDWI",
     x_scale = ggplot2::scale_x_continuous(),
-    threshold = min_ndwi
+    # 0, the usual water/land boundary, not min_ndwi, which drops nothing.
+    threshold = 0,
+    side_labels = c("← land", "water →")
   )
   area_chart <- write_metric_strip(
     "data/figures/metric_strip_area_m2.png",
@@ -393,6 +394,8 @@ write_charts <- function(
 #' @param threshold The metric's threshold, or NULL for none.
 #' @param threshold_label The threshold as the line's label shows it, in the
 #'   axis's units (for example "10%").
+#' @param side_labels Two labels for the left and right of the threshold
+#'   line, in place of the threshold label, or NULL for none.
 #' @return `out`.
 write_metric_strip <- function(
   out,
@@ -402,7 +405,8 @@ write_metric_strip <- function(
   axis,
   x_scale,
   threshold = NULL,
-  threshold_label = threshold
+  threshold_label = threshold,
+  side_labels = NULL
 ) {
   counts <- table(values$source)
   row_labels <- stats::setNames(
@@ -417,7 +421,20 @@ write_metric_strip <- function(
         linetype = "dashed",
         linewidth = 0.5
       ),
-      line_label(threshold, sprintf("Threshold %s", threshold_label))
+      if (is.null(side_labels)) {
+        line_label(threshold, sprintf("Threshold %s", threshold_label))
+      } else {
+        ggplot2::annotate(
+          "text",
+          x = threshold,
+          y = Inf,
+          label = side_labels,
+          hjust = c(1.1, -0.1),
+          vjust = 1.5,
+          size = 3,
+          color = colors$muted
+        )
+      }
     )
   }
   plot <- ggplot2::ggplot(

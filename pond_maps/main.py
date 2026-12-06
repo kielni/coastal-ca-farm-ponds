@@ -72,7 +72,11 @@ map_pond_sources = Map(
     north_arrow_loc="lower left",
     # Pond candidates on top; the coastal zone (coastline and eastern ridge
     # limit) plus north/south limits as context.
-    layers=[pond_sources, study_area_limits, coastal_watersheds],
+    layers=[
+        pond_sources,
+        study_area_limits,
+        coastal_watersheds.model_copy(update={"name": "Coastal zone"}),
+    ],
 )
 
 # OmniWaterMask water areas by size over NAIP tile ca_m_3712246_ne, to help
