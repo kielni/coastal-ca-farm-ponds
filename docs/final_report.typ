@@ -359,7 +359,7 @@ Even where the existing maps show a pond, neither lets a non-specialist find pon
 
 == Automated water detection is noisy
 /*   - automated water detection is noisy: specks map */
-The OmniWaterMask paper reports accuracy above 90% @wright2025, and includes test data using California NAIP imagery. However, the OmniWaterMask results for this study area were extremely noisy: it detected more than 20,000 water areas. A visual check showed that most small areas were likely tree shadows @fig-specks. Filtering to a minimum area of 300 m², as suported by the farm pond literature review, reduced the =pond candidates to a tractable number for further review.
+The OmniWaterMask paper reports accuracy above 90% @wright2025, and includes test data using California NAIP imagery. However, the OmniWaterMask results for this study area were extremely noisy: it detected more than 25,000 water areas. A visual check showed that most small areas were likely tree shadows @fig-specks. Filtering to a minimum area of 300 m², as suported by the farm pond literature review, reduced the =pond candidates to a tractable number for further review.
 
 #figure(
   image("figures/map_specks_detail.png", width: 100%),
@@ -684,7 +684,32 @@ Finally, the pipeline builds a catalog of farm ponds meeting metric thresholds a
 
 == Accuracy Assessment
 
-#todo[Validation data, confusion matrix, overall accuracy, kappa, etc.]
+The visual review rated every pond candidate as pond, not pond, or unclear. This section scores the shape threshold screens against the visual review results.
+
+GRASS `r.kappa` @grass2026 in QGIS 3.44.15 @qgis2026 calculates an error matrix and kappa parameter for accuracy assessment of classification results. It takes two inputs, a  classified map layer and a reference map layer. For this assessment, an R function created the two rasters with one cell per pond candidate, ignoring pond area.  The classified layer indicates whether a pond was kept or rejected by the elongation and share after opening threshold sscreens. The reference layer indicates how a pond was classified by visual review. 
+
+#figure(
+  table(
+    columns: (1.6fr, 1fr, 1fr, 0.8fr),
+    align: (left, right, right, right),
+    table.header[][Rated pond][Rated not pond][Total],
+    [Kept by thresholds], [141], [83], [224],
+    [Rejected by screen], [5], [39], [44],
+    [Total], [146], [122], [268],
+    table.hline(stroke: 1pt + brand),
+  ),
+  caption: [Error matrix of the automated thresholds (rows) against the visual review (columns), from GRASS `r.kappa`. Unclear candidates (19) are excluded.],
+) <tbl-matrix>
+
+The shape threshold screens agreed with the visual review for 180 of 268 candidates (67%). The screen rarely dropped a real pond: it kept 141 of the 146 candidates that the review rated as ponds (omission error 3%).
+
+The shape threshold screens allowed many non-ponds through: 83 of the 224 candidates it kept were not ponds (commission error 37%). It removed only 39 of the 122 non-ponds.
+
+Cohen's kappa, which discounts the agreement expected by chance, is 0.30, a "fair" agreement @landis1977. The screen keeps almost every candidate, and most candidates are ponds, so the screen agrees with the review often by chance.
+
+The false ponds came from single-source candidates: NWI-only candidates are 54 of the 83 and OmniWaterMask-only candidates are the remaining 29. Candidates found by both sources were never false ponds.
+
+The matrix scores the metric thresholds, not the pond catalog. The catalog includes only ponds confirmed by visual review; its remaining uncertainty is in ponds not included in NWI or detected by OmniWaterMask.
 
 == Use of R and QGIS
 
@@ -694,10 +719,16 @@ Finally, the pipeline builds a catalog of farm ponds meeting metric thresholds a
 
 === R
 
-#todo[Tasks done in R and why. Reference the submitted R script(s).]
+The targets R package  @landau2021 defines and runs the full analysis pipeline. This makes the pipeline readable, reproducible, and reusable. Almost all of the analysis can be easily adapted for a different scope, such as farmlands in Santa Cruz county or ponds on protected lands. 
+
+The targets package tracks how each step depends on the others. When a dependency changes, targets re-runs only affected steps. For example, iterating on chart layouts does not require re-downloading imagery files. Automatic dependency tracking also ensures that all downstream steps will be re-run when needing, vs a manual process that could accidentally miss steps.
 
 === QGIS
 
-// Be specific about the tools used.
+QGIS was used for the accuracy assesment and for visual inspection of datasets.
 
-#todo[Workflow in ArcGIS Pro, naming each geoprocessing tool used.]
+*Accuracy assessment* Installed the GRASS plugin version 8.6.0dev. Ran `r.kappa` via Processing Toolbox → GRASS → `r.kappa`, with classification and reference .tif files created by R. `r.kappa` wrote the error matrix, kappa with its variance, and per-class commission and omission to a text file.
+
+*Visual inspection* The initial OmniWaterMask results included more than 25,000 features. On initial inspection, it was difficult to definitively classify some areas as tree shadows or pond candidates. The analysis created a QGIS project with a single NAIP tile from 2016, 2018, 2020, and 2022 datasets, along with pond candidate outlines. Switching between years helped distinguish ponds from tree shadows, which vary with angle of the sun. 
+
+
