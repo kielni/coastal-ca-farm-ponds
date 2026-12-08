@@ -29,12 +29,11 @@ body {
 
 #title a {
   color: rgba(0, 0, 0, 0.75);
-  text-decoration: none;
+  text-decoration: underline;
 }
 
 #title a:hover {
   color: inherit;
-  text-decoration: underline;
 }
 
 #card,
@@ -135,13 +134,13 @@ body {
 }
 
 .outline.farmland {
-  border-width: 2px;
+  border-width: 5px;
   border-color: #5aae61;
   background: rgba(90, 174, 97, 0.3);
 }
 
 .outline.grazing {
-  border-width: 5px;
+  border-width: 2px;
   border-color: #bf812d;
   background: rgba(191, 129, 45, 0.15);
 }

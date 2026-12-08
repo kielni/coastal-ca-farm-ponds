@@ -61,8 +61,8 @@ for (const layer of ["ponds", "clusters"]) {
 function addLayers() {
   // Land use first, so ponds and clusters draw on top. Grazing covers most of
   // the land in large blocks, farmland is small fields: grazing gets the
-  // lighter fill, and the narrow farmland outline draws inside the wide
-  // grazing one, so shared edges show both colors.
+  // lighter fill, and the narrow grazing outline draws inside the wide
+  // farmland one, so shared edges show both colors.
   const grazing = ["==", ["get", "land_use"], "grazing"];
   const farmland = ["==", ["get", "land_use"], "farmland"];
   map.addLayer({
@@ -80,18 +80,18 @@ function addLayers() {
     paint: { "fill-color": FARMLAND_COLOR, "fill-opacity": 0.3 },
   });
   map.addLayer({
-    id: "grazing-outline",
-    type: "line",
-    source: "farmland",
-    filter: grazing,
-    paint: { "line-color": GRAZING_COLOR, "line-width": 6 },
-  });
-  map.addLayer({
     id: "farmland-outline",
     type: "line",
     source: "farmland",
     filter: farmland,
-    paint: { "line-color": FARMLAND_COLOR, "line-width": 2 },
+    paint: { "line-color": FARMLAND_COLOR, "line-width": 6 },
+  });
+  map.addLayer({
+    id: "grazing-outline",
+    type: "line",
+    source: "farmland",
+    filter: grazing,
+    paint: { "line-color": GRAZING_COLOR, "line-width": 2 },
   });
   map.addLayer({
     id: "clusters",
