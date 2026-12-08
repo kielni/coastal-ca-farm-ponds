@@ -13,7 +13,7 @@ dependencies = [
 ]
 
 [tool.uv.sources]
-alidade = { path = "../../home/alidade", editable = true }
+alidade-maps = { path = "../../home/alidade", editable = true }
 
 [tool.uv]
 # make targets and plain `uv run` install both groups. The R pipeline runs
@@ -23,7 +23,7 @@ default-groups = ["dev", "maps"]
 
 [dependency-groups]
 # alidade maps (pond_maps), for exploration and cartography.
-maps = ["alidade"]
+maps = ["alidade-maps"]
 dev = [
     "mypy>=2.4.1",
     "ruff>=0.17.3",

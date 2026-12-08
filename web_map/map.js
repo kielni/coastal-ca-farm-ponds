@@ -181,6 +181,7 @@ function showCard(feature) {
     cardLine(null, `${Math.round(properties.area_m2).toLocaleString("en-US")} m²`),
     cardLine("NWI type", properties.nwi_type),
     properties.on_stream ? cardLine(null, "On stream") : null,
+    properties.review_rating === "unclear" ? cardLine("Pond rating", "unclear") : null,
     cardLine(null, `${lat}, ${lng}`, "coordinates"),
   ];
   // Leave out empty values, label and all.

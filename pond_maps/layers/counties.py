@@ -27,7 +27,7 @@ counties = Layer(
                 SimpleFill(
                     color=TRANSPARENT,
                     outline_color=COUNTY_LINE,
-                    outline_width=0.6,
+                    outline_width=0.3,
                 )
             ],
         )

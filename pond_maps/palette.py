@@ -61,7 +61,7 @@ __all__ = [
 ]
 
 # Boundaries
-COUNTY_LINE = Color.from_hex("#404040")
+COUNTY_LINE = Color.from_hex("#969696")  # light, so COASTAL_LINE shows through
 WATERSHED_LINE = Color.from_hex("#2b6cb0")
 COASTAL_FILL = Color.from_hex("#f0f0f0")  # light gray; blue read as water
 COASTAL_LINE = Color.from_hex("#54278f")  # dark purple; distinct from COUNTY_LINE

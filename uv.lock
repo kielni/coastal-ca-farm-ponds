@@ -23,8 +23,8 @@ wheels = [
 ]
 
 [[package]]
-name = "alidade"
-version = "0.1.0"
+name = "alidade-maps"
+version = "0.2.0"
 source = { editable = "../../home/alidade" }
 dependencies = [
     { name = "arcgis" },
@@ -785,7 +785,7 @@ dev = [
     { name = "types-tqdm" },
 ]
 maps = [
-    { name = "alidade" },
+    { name = "alidade-maps" },
 ]
 
 [package.metadata]
@@ -806,7 +806,7 @@ dev = [
     { name = "types-shapely", specifier = ">=2.1.0.20261030" },
     { name = "types-tqdm", specifier = ">=4.70.0.20261122" },
 ]
-maps = [{ name = "alidade", editable = "../../home/alidade" }]
+maps = [{ name = "alidade-maps", editable = "../../home/alidade" }]
 
 [[package]]
 name = "filelock"

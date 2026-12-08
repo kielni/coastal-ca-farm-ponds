@@ -20,7 +20,7 @@ from ..util import CRS
 # (land_use value, legend label, fill color)
 _CLASSES = [
     ("farmland", "Farmland", FMMP_FARMLAND),
-    ("grazing", "Grazing Land", FMMP_GRAZING),
+    ("grazing", "Grazing land", FMMP_GRAZING),
     ("water", "Water", FMMP_WATER),
 ]
 
