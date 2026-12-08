@@ -10,7 +10,6 @@ wheels/
 .venv
 course
 .DS_Store
-docs/*.pdf
 local.env
 local.arcgis.json
 .Renviron
